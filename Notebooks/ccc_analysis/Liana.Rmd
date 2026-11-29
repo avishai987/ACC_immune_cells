@@ -1,328 +1,164 @@
 ---
-title: 'LIANA' 
+title: 'Pooled LIANA & Per-Patient Recurrence'
 author: "Avishai Wizel"
 date: '`r Sys.time()`'
-output: 
-  html_document: 
+output:
+  html_document:
     code_folding: hide
     toc: yes
     toc_collapse: yes
-    toc_float: 
+    toc_float:
       collapsed: TRUE
     number_sections: true
     toc_depth: 2
     df_print: paged
-params: 
-  data_out_dir: "./temp_data/" 
-  debug: FALSE
+params:
+  data_out_dir: "./temp_data/"
 ---
-
 ```{r}
 library(tidyverse)
 library(liana)
-library(nichenetr)
 library(Seurat)
-library(ggrepel)
-library(cowplot)
-library(readxl)
 ```
+
+
 
 ```{r setup}
-if(Sys.getenv("POSITRON") == "1"){
-    setwd(here::here())
-    params <- rmarkdown::yaml_front_matter(rstudioapi::getSourceEditorContext()$path)$params
+if (Sys.getenv("POSITRON") == "1" | Sys.getenv("TERM_PROGRAM") == "vscode") {
+  setwd(here::here())
+  params <- rmarkdown::yaml_front_matter(rstudioapi::getSourceEditorContext()$path)$params
 }
 ```
-
-
-
-
-
 ```{r}
 source("./pipe.R")
-input = pipeline$liana$input
-output = pipeline$liana$output
+input <- pipeline$liana$input
+output <- pipeline$liana$output
+run_params <- modifyList(params, pipeline$liana$params)
+print(run_params)
 ```
-
+# Load Pooled LIANA results & Primary TME object
 ```{r}
-liana_results = readRDS(file = input$liana_result)
-```
+liana_results <- readRDS(file = input$liana_result)
+acc_tme <- readRDS(file = input$combined_tme_pri)
 
-
-
-# Plot T cells to cancer cells interactions
-
-```{r fig.height=8, fig.width=15}
-#| fig-height: 8
-#| fig-width: 15
-if (params$debug) {
-  print("Running in debug mode, using only 3 cell types and 50 genes for LIANA")
-  source_groups = c("CD8_CM")
-  target_groups = c("Luminal","Myo")
-}else{
-  source_groups = c( "CD8_CM", 
-"gdT", "CD8_Naive", "CD4_EM", 
-"CD4_CM", "CD4_Naive", "CD8_TEMRA", "MAIT", "CD8_EM","Treg") 
-  target_groups = c("Luminal","Myo")
-}
-threshold = 0.001
-liana_mod <- liana_results %>%
-    # Filter to only the cells of interest
-    `if`(!is.null(source_groups),
-         filter(., source %in% source_groups),
-         .) %>%
-    `if`(!is.null(target_groups),
-         filter(., target %in% target_groups),
-         .)
-
-top_interactions = liana_results %>%
-  filter(aggregate_rank <= threshold) %>% 
-  distinct_at(c("ligand.complex", "receptor.complex"))
-
-liana_mod %<>% inner_join(top_interactions, by=c("ligand.complex", "receptor.complex"))
-
-cd8_cells = c("CD8_CM", "CD8_Naive", "CD8_TEMRA", "CD8_EM")
-cd4_cells = c("CD4_EM", "CD4_CM", "CD4_Naive")
-types = list(CD8 = cd8_cells,CD4 = cd4_cells,Treg = "Treg")
-for (type_name in  names(types)) {
-  source_group = types[[type_name]]
-  p = liana_dotplot(liana_mod,
-              source_groups = source_group,
-                target_groups = target_groups)+ggtitle(type_name)
-    print(p)
-
-  pdf(height = 8,width = 15,paste0(params$data_out_dir, 
-                                   type_name,"_to_cancer.pdf"))
-  print(p)
-  dev.off()
-  
-  write.csv(p$data[,c("source","target","interaction","magnitude","specificity")], file = paste0(params$data_out_dir, type_name,"_to_cancer.csv"), row.names = FALSE)
-  
-
-}
-```
-
-
-## all T cells to cancer cells
-
-```{r}
-#| fig-height: 8
-#| fig-width: 28
-
-p = liana_dotplot(liana_mod,
-              source_groups = source_groups,
-                target_groups = target_groups)
-print(p)
-# save_pdf_if_changed(p,target_path = params$data_out_dir %s+% #"all_t_cells_to_cancer.pdf",width = 28,height = 8)
-```
-
-
-
-##  threshold of 0.01
-
-```{r}
-threshold = 0.01
-liana_mod <- liana_results %>%
-    # Filter to only the cells of interest
-    `if`(!is.null(source_groups),
-         filter(., source %in% source_groups),
-         .) %>%
-    `if`(!is.null(target_groups),
-         filter(., target %in% target_groups),
-         .)
-
-top_interactions = liana_results %>%
-  filter(aggregate_rank <= threshold) %>% 
-  distinct_at(c("ligand.complex", "receptor.complex"))
-
-liana_mod %<>% inner_join(top_interactions, by=c("ligand.complex", "receptor.complex"))
-
-cd8_cells = c("CD8_CM", "CD8_Naive", "CD8_TEMRA", "CD8_EM")
-cd4_cells = c("CD4_EM", "CD4_CM", "CD4_Naive")
-types = list(CD8 = cd8_cells,CD4 = cd4_cells,Treg = "Treg")
-for (type_name in  names(types)) {
-  source_group = types[[type_name]]
-  p = liana_dotplot(liana_mod,
-              source_groups = source_group,
-                target_groups = target_groups)+ggtitle(type_name)
-    print(p)
-
-  pdf(height = 8,width = 15,paste0(params$data_out_dir, 
-                                   type_name,"_to_cancer_0.01.pdf"))
-  print(p)
-  dev.off()
-  
-  write.csv(p$data[,c("source","target","interaction","magnitude","specificity")], file = paste0(params$data_out_dir, type_name,"_to_cancer_0.01.csv"), row.names = FALSE)
-  
-
-}
-```
-
-
-
-
-
-# Plot cancer cells to T cells interactions
-
-```{r fig.height=8, fig.width=15}
-
-if (params$debug) {
-  print("Running in debug mode, using only 3 cell types and 50 genes for LIANA")
-  source_groups = c("Luminal","Myo")
-  target_groups = c("CD8_CM")
-}else{
-  source_groups = c("Luminal","Myo")
-  target_groups = c("CD8_CM", 
-"gdT", "CD8_Naive", "CD4_EM", 
-"CD4_CM", "CD4_Naive", "CD8_TEMRA", "MAIT", "CD8_EM","Treg") 
-}
-threshold = 0.001
-  liana_mod <- liana_results %>%
-      # Filter to only the cells of interest
-      `if`(!is.null(source_groups),
-           filter(., source %in% source_groups),
-           .) %>%
-      `if`(!is.null(target_groups),
-           filter(., target %in% target_groups),
-           .)
-
-top_interactions = liana_results %>%
-  filter(aggregate_rank <= threshold) %>% 
-  distinct_at(c("ligand.complex", "receptor.complex"))
-
-liana_mod %<>% inner_join(top_interactions, by=c("ligand.complex", "receptor.complex"))
-cd8_cells = c("CD8_CM", "CD8_Naive", "CD8_TEMRA", "CD8_EM")
-cd4_cells = c("CD4_EM", "CD4_CM", "CD4_Naive")
-types = list(CD8 = cd8_cells,CD4 = cd4_cells,Treg = "Treg")
-
-for (type_name in  names(types)) {
-  target_group = types[[type_name]]
-  p = liana_dotplot(liana_mod,
-              source_groups = source_groups,
-                target_groups = target_group)
-  print(p)
-  pdf(
-    height = 8,
-    width = 18,
-    paste0(params$data_out_dir, "cancer_to_",type_name,".pdf")
+# Match cell_type grouping used in run_LIANA.Rmd
+if (isTRUE(pipeline$run_liana$params$split_naive)) {
+  acc_tme$cell_type <- acc_tme$cell_type_grouped
+} else {
+  acc_tme$cell_type <- case_match(
+    acc_tme$cell_type_fine,
+    c("CD4_EM", "CD4_CM", "CD4_Naive") ~ "CD4_T",
+    c("CD8_CM", "CD8_Naive", "CD8_TEMRA", "CD8_EM") ~ "CD8_T",
+    .default = as.character(acc_tme$cell_type_fine)
   )
-  print(p)
-  dev.off()
-  
-  write.csv(p$data[,c("source","target","interaction","magnitude","specificity")], file = paste0(params$data_out_dir, "cancer_to_",type_name,".csv"), row.names = FALSE)
 }
 ```
 
-
-## all T cells to cancer cells interactions
-
+# Per-patient recurrence helper (annotation only, no filtering)
 ```{r}
-#| fig-height: 10
-#| fig-width: 37
-# cancer cells to all T cells interactions
+# For each pooled hit, check in which patients the ligand (in source) and receptor (in target) are expressed >= min_pct
+add_patient_recurrence <- function(liana_df, seurat_obj, min_pct = 0.1) {
+  expr_mat <- GetAssayData(seurat_obj, slot = "data")
+  meta <- seurat_obj@meta.data[, c("patient.ident", "cell_type"), drop = FALSE]
 
-# all T cells to cancer cells
-p = liana_dotplot(liana_mod,
-              source_groups = source_groups,
-                target_groups = target_groups)
-print(p)
-svg_filename <- "cancer_to_all_t_cells.svg"
-svglite::svglite(file.path(params$data_out_dir, svg_filename), width = 37, height = 10)
-print(p)
-dev.off()
+  # Helper: fraction of cells expressing all subunits of a complex in a given cell_type & patient
+  get_patients_expressing <- function(gene_complex, ctype) {
+    genes <- unlist(strsplit(gene_complex, "_"))
+    genes <- genes[genes %in% rownames(expr_mat)]
+    if (length(genes) == 0) return(character(0))
 
-compare_and_save_svg(svg_filename)
-```
+    ctype_cells <- rownames(meta)[meta$cell_type == ctype]
+    if (length(ctype_cells) == 0) return(character(0))
 
+    patients <- unique(meta[ctype_cells, "patient.ident"])
+    passing <- character(0)
+    for (pt in patients) {
+      pt_cells <- ctype_cells[meta[ctype_cells, "patient.ident"] == pt]
+      sub_mat <- expr_mat[genes, pt_cells, drop = FALSE]
+      # Minimum subunit detection fraction across cells (consistent with complex conventions)
+      pct <- min(rowMeans(sub_mat > 0))
+      if (pct >= min_pct) passing <- c(passing, pt)
+    }
+    return(sort(passing))
+  }
 
-## switch specificity and magnitude 
+  liana_df$n_patients_ligand <- NA_integer_
+  liana_df$patients_ligand <- NA_character_
+  liana_df$n_patients_receptor <- NA_integer_
+  liana_df$patients_receptor <- NA_character_
 
-```{r}
-#| fig-height: 10
-#| fig-width: 37
-p + aes(x = target, y = interaction, 
-        colour = specificity , size = magnitude, group = target)
-```
-
-
-## save for threshold of 0.01
-
-```{r}
-# save for threshold of 0.01
-threshold = 0.01
-  liana_mod <- liana_results %>%
-      # Filter to only the cells of interest
-      `if`(!is.null(source_groups),
-           filter(., source %in% source_groups),
-           .) %>%
-      `if`(!is.null(target_groups),
-           filter(., target %in% target_groups),
-           .)
-
-top_interactions = liana_results %>%
-  filter(aggregate_rank <= threshold) %>% 
-  distinct_at(c("ligand.complex", "receptor.complex"))
-
-liana_mod %<>% inner_join(top_interactions, by=c("ligand.complex", "receptor.complex"))
-cd8_cells = c("CD8_CM", "CD8_Naive", "CD8_TEMRA", "CD8_EM")
-cd4_cells = c("CD4_EM", "CD4_CM", "CD4_Naive")
-types = list(CD8 = cd8_cells,CD4 = cd4_cells,Treg = "Treg")
-
-for (type_name in  names(types)) {
-  target_group = types[[type_name]]
-  p = liana_dotplot(liana_mod,
-              source_groups = source_groups,
-                target_groups = target_group)
-  print(p)
-  pdf(
-    height = 8,
-    width = 18,
-    paste0(params$data_out_dir, "cancer_to_",type_name,"_0.01.pdf")
-  )
-  print(p)
-  dev.off()
-  
-  write.csv(p$data[,c("source","target","interaction","magnitude","specificity")], file = paste0(params$data_out_dir, "cancer_to_",type_name,"_0.01.csv"), row.names = FALSE)
+  for (i in seq_len(nrow(liana_df))) {
+    lig_pts <- get_patients_expressing(liana_df$ligand.complex[i], liana_df$source[i])
+    rec_pts <- get_patients_expressing(liana_df$receptor.complex[i], liana_df$target[i])
+    liana_df$n_patients_ligand[i] <- length(lig_pts)
+    liana_df$patients_ligand[i] <- paste(lig_pts, collapse = ", ")
+    liana_df$n_patients_receptor[i] <- length(rec_pts)
+    liana_df$patients_receptor[i] <- paste(rec_pts, collapse = ", ")
+  }
+  return(liana_df)
 }
 ```
 
+# Top Pooled Interactions & Per-Patient Recurrence
+```{r}
+if (isTRUE(pipeline$run_liana$params$split_naive)) {
+  t_cells <- c("CD4_activated", "CD8_activated", "T_Naive", "Treg", "gdT")
+} else {
+  t_cells <- c("CD4_T", "CD8_T", "Treg", "gdT")
+}
+cancer_cells <- c("Luminal", "Myo")
+caf_cells <- c("pan.iCAF", "pan.iCAF.2", "pan.myCAF", "dCAF/pCAF")
 
-#  plot cancer - myeloid immune
+top_liana <- liana_results %>%
+  filter(aggregate_rank <= run_params$threshold)
 
-```{r fig.height=8, fig.width=15}
-#| fig-height: 15
-#| fig-width: 15
+# Annotate per-patient expression on top pooled hits from Cancer/CAF -> T cells
+top_tme <- top_liana %>%
+  filter(source %in% c(cancer_cells, caf_cells) & target %in% t_cells) %>%
+  add_patient_recurrence(seurat_obj = acc_tme, min_pct = run_params$min_pct)
 
-source_groups = c( "Myeloid Dendritic", "Macrophages", "Basophils", "Neutrophils") 
-
-target_groups = c("Luminal","Myo")
-
-threshold = 0.001
-liana_mod <- liana_results %>%
-    # Filter to only the cells of interest
-    `if`(!is.null(source_groups),
-         filter(., source %in% source_groups),
-         .) %>%
-    `if`(!is.null(target_groups),
-         filter(., target %in% target_groups),
-         .)
-
-top_interactions = liana_results %>%
-  filter(aggregate_rank <= threshold) %>% 
-  distinct_at(c("ligand.complex", "receptor.complex"))
-
-liana_mod %<>% inner_join(top_interactions, by=c("ligand.complex", "receptor.complex"))
-
-
-p = liana_dotplot(liana_mod,
-            source_groups = source_groups,
-              target_groups = target_groups)
-print(p)
-
-pdf(height = 8,width = 15,paste0(params$data_out_dir, 
-                                "myeloid_to_cancer.pdf"))
-print(p)
-dev.off()
-
-write.csv(p$data[,c("source","target","interaction","magnitude","specificity")], file = paste0(params$data_out_dir, "myeloid_to_cancer.csv"), row.names = FALSE)
+top_tme %>%
+  select(source, target, ligand.complex, receptor.complex, aggregate_rank,
+         natmi.edge_specificity, sca.LRscore,
+         n_patients_ligand, patients_ligand, n_patients_receptor, patients_receptor)
 ```
+
+# Dotplots (Top Pooled Hits)
+## Cancer -> T cells
+```{r fig.height=8, fig.width=20}
+top_cancer_t <- top_tme %>%
+  filter(source %in% cancer_cells & target %in% t_cells)
+
+if (nrow(top_cancer_t) > 0) {
+  liana_dotplot(
+    liana_results %>% inner_join(distinct(top_cancer_t, ligand.complex, receptor.complex), by = c("ligand.complex", "receptor.complex")),
+    source_groups = cancer_cells,
+    target_groups = t_cells
+  ) + ggtitle(paste0("Pooled LIANA: Cancer -> T cells (rank <= ", run_params$threshold, ")"))
+}
+```
+
+## CAF -> T cells
+```{r fig.height=8, fig.width=14}
+top_caf_t <- top_tme %>%
+  filter(source %in% caf_cells & target %in% t_cells)
+
+if (nrow(top_caf_t) > 0) {
+  liana_dotplot(
+    liana_results %>% inner_join(distinct(top_caf_t, ligand.complex, receptor.complex), by = c("ligand.complex", "receptor.complex")),
+    source_groups = caf_cells,
+    target_groups = t_cells
+  ) + ggtitle(paste0("Pooled LIANA: CAF -> T cells (rank <= ", run_params$threshold, ")"))
+}
+```
+<!-- R Notebook saved outputs: do not edit
+RNOTEBOOK_RMD_STATE_BEGIN
+eyJ2ZXJzaW9uIjoyLCJjb2RlQ2VsbFN0YXRlcyI6W3siZmluZ2VycHJpbnQiOiJ7XCJsYW5ndWFnZVwiOlwiclwiLFwiY29kZVwi
+OlwibGlicmFyeSh0aWR5dmVyc2UpXFxubGlicmFyeShsaWFuYSlcXG5saWJyYXJ5KFNldXJhdClcIixcIm9wdGlvbnNcIjp7fX0i
+LCJyZXN1bHQiOnsidHlwZSI6InJlc3VsdCIsImNodW5rX2lkIjoiY2h1bmstMSIsInNvdXJjZV9jb2RlIjoibGlicmFyeSh0aWR5
+dmVyc2UpXG5saWJyYXJ5KGxpYW5hKVxubGlicmFyeShTZXVyYXQpIiwiY29uc29sZV9zZWdtZW50cyI6W3siY29kZSI6ImxpYnJh
+cnkodGlkeXZlcnNlKVxubGlicmFyeShsaWFuYSlcbmxpYnJhcnkoU2V1cmF0KSIsIm91dHB1dCI6IiJ9XSwiY29uc29sZSI6IiIs
+InN0ZG91dCI6IiIsInN0ZGVyciI6IiIsInBsb3RzIjpbXSwicGxvdHNfaHRtbCI6W10sImRhdGFmcmFtZXMiOltdLCJlcnJvciI6
+IlIgcHJvY2VzcyBleGl0ZWQgKGNvZGU9MSkifX1dLCJjb2RlQ2VsbFJlc3VsdHMiOltdfQ==
+RNOTEBOOK_RMD_STATE_END
+-->

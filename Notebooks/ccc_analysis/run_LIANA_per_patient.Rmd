@@ -14,8 +14,6 @@ output:
     df_print: paged
 params: 
   data_out_dir: "./temp_data/"
-  split_naive: TRUE
-  debug: TRUE
 ---
 
 ```{r}
@@ -42,58 +40,15 @@ print(params)
 source("./pipe.R")
 input = pipeline$run_liana_per_patient$input
 output = pipeline$run_liana_per_patient$output
+run_params = modifyList(params, pipeline$run_liana_per_patient$params)
+print(run_params)
 ```
 
 
 ```{r}
-acc_cancer_cells = readRDS(input$cancer)
-acc_caf_cells =  readRDS(input$caf_with_subtypes)
-t_cells_labled =  readRDS(input$t_cells_labled)
-immune_with_cell_types = readRDS(input$immune_with_cell_types)
-```
-
-# merge cancer, immune and CAF
-```{r}
-# add T cell labels to immune and update immune type for T cells
-immune_with_cell_types = AddMetaData(object = immune_with_cell_types,
-                                     metadata =t_cells_labled$t_cell_label,col.name = "t_cell_label")
-
-immune_with_cell_types@meta.data = immune_with_cell_types@meta.data %>%
-  mutate(immune_type =
-           case_when(
-             immune_type %in% c("Naive CD4+ T", "Effector CD8+ T", "CD8+ NKT-like") ~ t_cell_label,
-             TRUE ~ immune_type
-           )
-  )
-  
-
-
-#remove unclear lum-myo cells
-acc_cancer_cells_no_mid = subset(acc_cancer_cells,subset = cell_identity != "mid")
-
-
-# merge cancer, immune and CAF
-common_genes = rownames(acc_cancer_cells_no_mid) %>% intersect (rownames(immune_with_cell_types)) %>% intersect(rownames(acc_caf_cells))
-acc_cancer_and_cd45 = merge(acc_cancer_cells_no_mid[common_genes,],immune_with_cell_types[common_genes,])
-overlapping_cells = colnames(acc_cancer_cells_no_mid) %>% intersect(colnames(acc_caf_cells)) 
-acc_cancer_immune_caf = merge(acc_cancer_and_cd45[common_genes,],acc_caf_cells[common_genes,] )
-
-acc_cancer_immune_caf  = subset(acc_cancer_immune_caf,subset = tissue == "pri") # subset only primary tumors, metastatic tumors have different microenvironment and we want to avoid that confounding factor.
-```
-
-```{r}
-metadata = FetchData(acc_cancer_immune_caf,vars = c("tissue","cell_identity","immune_type","t_cell_label"))
-
-metadata  = metadata %>%  mutate(cell_type =
-                                   if_else(
-                                     condition = cell_identity == "immune",
-                                     true = immune_type,
-                                     false = cell_identity))
-
-
-acc_cancer_immune_caf = AddMetaData(object = acc_cancer_immune_caf,metadata = metadata[,"cell_type",drop=F],col.name = "cell_type")
-Idents(acc_cancer_immune_caf) <- acc_cancer_immune_caf@meta.data$cell_type
-
+acc_cancer_immune_caf = readRDS(input$combined_tme_pri)
+acc_cancer_immune_caf$cell_type <- acc_cancer_immune_caf$cell_type_fine
+Idents(acc_cancer_immune_caf) <- acc_cancer_immune_caf$cell_type
 ```
 
 # run function to run LIANA per patient
@@ -147,10 +102,10 @@ run_LIANA_per_patient <- function(data, cell_types_to_include, debug = FALSE) {
 # aggregate T cells for only CD4, CD8, Tregs, and gamma delta T cells
 ```{r}
 # aggregate T cells for  CD4, CD8, Tregs, and gamma delta T cells
-# if params$split_naive is TRUE, then we will aggregate all CD4 and CD8 T cells into one category each, otherwise we will keep naive and activated CD4 and CD8 T cells separate.
+# if run_params$split_naive is TRUE, then we will aggregate all CD4 and CD8 T cells into one category each, otherwise we will keep naive and activated CD4 and CD8 T cells separate.
 # change the cell_type column to reflect this aggregation
 
-if(!params$split_naive){
+if(!run_params$split_naive){
   acc_cancer_immune_caf$cell_type <- case_match(
   acc_cancer_immune_caf$cell_type,
   c("CD4_EM", "CD4_CM", "CD4_Naive") ~ "CD4_T",
@@ -173,7 +128,7 @@ table(acc_cancer_immune_caf@active.ident)
 
 # Set cell types to include for LIANA run
 ```{r}
-if (params$split_naive) {
+if (run_params$split_naive) {
   immune_cells_to_include = c("CD4_activated", "CD8_activated","T_Naive", "gdT", "Treg")
 } else {
   immune_cells_to_include = c("CD4_T", "CD8_T", "gdT", "Treg")
@@ -186,14 +141,14 @@ caf_types_to_include = c("pan.myCAF", "pan.iCAF", "dCAF/pCAF", "pan.iCAF.2")
 ```{r}
 liana_results = run_LIANA_per_patient(data = acc_cancer_immune_caf,
  cell_types_to_include = c("Luminal", "Myo", immune_cells_to_include),
-  debug = params$debug)
+  debug = run_params$debug)
 
-saveRDS(object = liana_results, file =  paste0(params$data_out_dir,"liana_result_CD45-lum-myo.RDS"))
+saveRDS(object = liana_results, file =  paste0(run_params$data_out_dir,"liana_result_CD45-lum-myo.RDS"))
 
 liana_results = run_LIANA_per_patient(data = acc_cancer_immune_caf,
  cell_types_to_include = c(caf_types_to_include, immune_cells_to_include),
-  debug = params$debug)
-saveRDS(object = liana_results,file =  paste0(params$data_out_dir,"liana_result_CD45-caf.RDS"))
+  debug = run_params$debug)
+saveRDS(object = liana_results,file =  paste0(run_params$data_out_dir,"liana_result_CD45-caf.RDS"))
 ```
 
 
@@ -212,7 +167,7 @@ table(acc_cancer_immune_caf@active.ident)
 
 ## RUN LIANA per patient for cancer and CAF cells
 ```{r}
-liana_results = run_LIANA_per_patient(data = acc_cancer_immune_caf, cell_types_to_include = c("Cancer", immune_cells_to_include), debug = params$debug)
+liana_results = run_LIANA_per_patient(data = acc_cancer_immune_caf, cell_types_to_include = c("Cancer", immune_cells_to_include), debug = run_params$debug)
 
-saveRDS(object = liana_results,file =  paste0(params$data_out_dir,"liana_result_CD45-cancer.RDS"))
+saveRDS(object = liana_results,file =  paste0(run_params$data_out_dir,"liana_result_CD45-cancer.RDS"))
 ```

@@ -1,0 +1,248 @@
+---
+title: 'Combine Datasets'
+author: "Avishai Wizel"
+date: '`r Sys.time()`'
+output:
+  html_document:
+    code_folding: hide
+    toc: yes
+    toc_collapse: yes
+    toc_float:
+      collapsed: TRUE
+    number_sections: true
+    toc_depth: 2
+    df_print: paged
+params:
+  data_out_dir: "./temp_data/"
+  debug: TRUE
+---
+```{r}
+library(tidyverse)
+library(Seurat)
+library(stringi)
+```
+```{r setup}
+if (Sys.getenv("POSITRON") == "1") {
+  setwd(here::here())
+  params <- rmarkdown::yaml_front_matter(rstudioapi::getSourceEditorContext()$path)$params
+}
+print(params)
+```
+
+
+```{r}
+source("./pipe.R")
+input <- pipeline$combine_datasets$input
+output <- pipeline$combine_datasets$output
+run_params <- modifyList(params, pipeline$combine_datasets$params)
+print(run_params)
+```
+
+# Load input objects
+```{r}
+acc_immune <- readRDS(input$acc_immune_labeled)
+acc_cancer_cells <- readRDS(input$cancer)
+acc_cancer_pri <- readRDS(input$acc_cancer_pri)
+immune_with_cell_types <- readRDS(input$immune_with_cell_types)
+t_cells_labled <- readRDS(input$t_cells_labled)
+acc_caf_cells <- readRDS(input$caf_with_subtypes)
+
+# Reassign Luminal / Myo / mid using lum_myo_cutoff from pipe.R
+assign_lum_myo <- function(obj, cutoff) {
+  obj@meta.data <- obj@meta.data %>%
+    mutate(cell_identity = case_when(
+      luminal_over_myo > cutoff ~ "Luminal",
+      luminal_over_myo < -cutoff ~ "Myo",
+      TRUE ~ "mid"
+    ))
+  return(obj)
+}
+acc_cancer_cells <- assign_lum_myo(acc_cancer_cells, run_params$lum_myo_cutoff)
+acc_cancer_pri <- assign_lum_myo(acc_cancer_pri, run_params$lum_myo_cutoff)
+```
+
+# Update immune object with T-cell subtypes
+```{r}
+# Add fine T-cell labels and replace broad T-cell categories in immune_type
+immune_with_cell_types <- AddMetaData(
+  object = immune_with_cell_types,
+  metadata = t_cells_labled$t_cell_label,
+  col.name = "t_cell_label"
+)
+
+immune_with_cell_types@meta.data <- immune_with_cell_types@meta.data %>%
+  mutate(
+    immune_type = case_when(
+      immune_type %in% c("Naive CD4+ T", "Effector CD8+ T", "CD8+ NKT-like") ~ t_cell_label,
+      TRUE ~ immune_type
+    )
+  )
+```
+
+# 1. `combined_all` (for UMAP clustering)
+```{r}
+# Map compartment subtypes onto acc_immune by cell barcode so endothelial and all cells are preserved without duplication
+combined_all <- acc_immune
+combined_all <- AddMetaData(combined_all, metadata = acc_cancer_cells$cell_identity, col.name = "cancer_subtype")
+combined_all <- AddMetaData(combined_all, metadata = immune_with_cell_types$immune_type, col.name = "immune_type")
+combined_all <- AddMetaData(combined_all, metadata = t_cells_labled$t_cell_label, col.name = "t_cell_label")
+combined_all <- AddMetaData(combined_all, metadata = acc_caf_cells$cell_identity, col.name = "caf_subtype")
+
+combined_all@meta.data <- combined_all@meta.data %>%
+  mutate(
+    # Fine cell type keeps individual T-cell and CAF subtypes
+    cell_type_fine = case_when(
+      !is.na(cancer_subtype) ~ cancer_subtype,
+      !is.na(immune_type) ~ immune_type,
+      !is.na(caf_subtype) ~ caf_subtype,
+      TRUE ~ as.character(cell_identity)
+    ),
+    # Grouped cell type collapses CD4/CD8 subsets into activated vs. T_Naive (split_naive = TRUE)
+    cell_type_grouped = case_match(
+      cell_type_fine,
+      c("CD4_EM", "CD4_CM") ~ "CD4_activated",
+      c("CD8_CM", "CD8_TEMRA", "CD8_EM") ~ "CD8_activated",
+      c("CD8_Naive", "CD4_Naive") ~ "T_Naive",
+      .default = cell_type_fine
+    )
+  )
+Idents(combined_all) <- "cell_type_grouped"
+cat(sprintf("combined_all: %d cells, %d genes\n", ncol(combined_all), nrow(combined_all)))
+```
+
+```{r}
+as.data.frame.matrix(table(combined_all$patient.ident, combined_all$cell_type_grouped))
+```
+
+# 2. `combined_acc_immune_caf` (for CIBERSORTx TPM signature matrix)
+```{r}
+# Remove unclear lum-myo intermediate cells
+acc_cancer_cells_no_mid <- subset(acc_cancer_cells, subset = cell_identity != "mid")
+cat(sprintf("Cancer cells: %d -> %d after removing 'mid' (%d genes)\n",
+            ncol(acc_cancer_cells), ncol(acc_cancer_cells_no_mid), nrow(acc_cancer_cells_no_mid)))
+
+# Verify no duplicate barcodes exist across compartments before merging
+overlapping_cells <- c(
+  intersect(colnames(acc_cancer_cells_no_mid), colnames(immune_with_cell_types)),
+  intersect(colnames(acc_cancer_cells_no_mid), colnames(acc_caf_cells)),
+  intersect(colnames(immune_with_cell_types), colnames(acc_caf_cells))
+)
+if (length(overlapping_cells) > 0) {
+  stop("Found overlapping cell barcodes across compartments: ", length(overlapping_cells))
+}
+
+# Intersect genes across the three separately processed objects and merge
+common_genes <- rownames(acc_cancer_cells_no_mid) %>%
+  intersect(rownames(immune_with_cell_types)) %>%
+  intersect(rownames(acc_caf_cells))
+
+acc_cancer_and_cd45 <- merge(acc_cancer_cells_no_mid[common_genes, ], immune_with_cell_types[common_genes, ])
+combined_acc_immune_caf <- merge(acc_cancer_and_cd45[common_genes, ], acc_caf_cells[common_genes, ])
+
+# Build unified cell_type_fine and cell_type_grouped columns
+metadata <- FetchData(combined_acc_immune_caf, vars = c("tissue", "cell_identity", "immune_type", "t_cell_label")) %>%
+  mutate(
+    cell_type_fine = if_else(
+      condition = cell_identity == "immune",
+      true = as.character(immune_type),
+      false = as.character(cell_identity)
+    ),
+    cell_type_grouped = case_match(
+      cell_type_fine,
+      c("CD4_EM", "CD4_CM") ~ "CD4_activated",
+      c("CD8_CM", "CD8_TEMRA", "CD8_EM") ~ "CD8_activated",
+      c("CD8_Naive", "CD4_Naive") ~ "T_Naive",
+      .default = cell_type_fine
+    )
+  )
+
+combined_acc_immune_caf <- AddMetaData(
+  object = combined_acc_immune_caf,
+  metadata = metadata[, c("cell_type_fine", "cell_type_grouped"), drop = FALSE]
+)
+combined_acc_immune_caf$cell_type <- combined_acc_immune_caf$cell_type_grouped
+Idents(combined_acc_immune_caf) <- "cell_type_grouped"
+cat(sprintf("combined_acc_immune_caf: %d cells, %d common genes\n",
+            ncol(combined_acc_immune_caf), nrow(combined_acc_immune_caf)))
+```
+
+```{r}
+as.data.frame.matrix(table(combined_acc_immune_caf$patient.ident, combined_acc_immune_caf$cell_type_grouped))
+```
+
+# 3. `combined_tme_pri` & `combined_tme_LN` (for LIANA, NicheNet & UMAP)
+```{r}
+tissues <- c("pri", "LN")
+t_cols <- c("CD4_activated", "CD8_activated", "T_Naive", "Treg", "gdT")
+cancer_cols <- c("Luminal", "Myo")
+caf_cols <- c("pan.iCAF", "pan.iCAF.2", "pan.myCAF", "dCAF/pCAF")
+
+tme_by_tissue <- list()
+for (t in tissues) {
+  obj <- subset(combined_acc_immune_caf, subset = tissue == t)
+  cat(sprintf("\n=== combined_tme_%s: %d -> %d cells after filtering tissue == '%s' (%d genes) ===\n",
+              t, ncol(combined_acc_immune_caf), ncol(obj), t, nrow(obj)))
+
+  # Precompute variable features, scaling, PCA, and UMAP once (skip when debug = TRUE)
+  if (!isTRUE(run_params$debug)) {
+    obj <- FindVariableFeatures(obj, selection.method = "vst", nfeatures = 15000)
+    obj <- ScaleData(
+      obj,
+      vars.to.regress = c("percent.mt", "nCount_RNA"),
+      features = VariableFeatures(object = obj)
+    )
+    obj <- RunPCA(obj, features = VariableFeatures(object = obj))
+    obj <- RunUMAP(obj, dims = 1:10, verbose = FALSE)
+  } else {
+    message("Debug mode is TRUE; skipping FindVariableFeatures / ScaleData / RunPCA / RunUMAP for ", t)
+  }
+
+  df_tme <- as.data.frame.matrix(table(obj$patient.ident, obj$cell_type_grouped))
+  cat(sprintf("--- %s: Luminal + Myo + T-cell subtypes ---\n", t))
+  print(df_tme[, intersect(c(cancer_cols, t_cols), colnames(df_tme)), drop = FALSE])
+  cat(sprintf("--- %s: CAF subtypes + T-cell subtypes ---\n", t))
+  print(df_tme[, intersect(c(caf_cols, t_cols), colnames(df_tme)), drop = FALSE])
+
+  tme_by_tissue[[t]] <- obj
+}
+
+combined_tme_pri <- tme_by_tissue[["pri"]]
+combined_tme_LN <- tme_by_tissue[["LN"]]
+```
+
+# 4. `combined_cancer_pri` & `combined_cancer_LN` (for SiPSiC & Cancer DEG)
+```{r}
+# Keep full gene universe of cancer cells (no common_genes intersection with immune/CAF)
+cancer_inputs <- list(
+  pri = acc_cancer_pri,
+  LN = subset(acc_cancer_cells, subset = tissue == "LN")
+)
+
+cancer_by_tissue <- list()
+for (t in tissues) {
+  obj <- cancer_inputs[[t]]
+  obj$cell_type_fine <- as.character(obj$cell_identity)
+  obj$cell_type_grouped <- as.character(obj$cell_identity)
+  Idents(obj) <- "cell_type_grouped"
+  cat(sprintf("\n=== combined_cancer_%s: %d cells, %d genes ===\n", t, ncol(obj), nrow(obj)))
+  print(as.data.frame.matrix(table(obj$patient.ident, obj$cell_type_grouped)))
+  cancer_by_tissue[[t]] <- obj
+}
+
+combined_cancer_pri <- cancer_by_tissue[["pri"]]
+combined_cancer_LN <- cancer_by_tissue[["LN"]]
+```
+
+# Save RDS outputs
+```{r}
+if (!interactive() ) {
+  dir.create(dirname(output$combined_all), recursive = TRUE, showWarnings = FALSE)
+  saveRDS(combined_all, file = output$combined_all)
+  saveRDS(combined_acc_immune_caf, file = output$combined_acc_immune_caf)
+  saveRDS(combined_tme_pri, file = output$combined_tme_pri)
+  saveRDS(combined_tme_LN, file = output$combined_tme_LN)
+  saveRDS(combined_cancer_pri, file = output$combined_cancer_pri)
+  saveRDS(combined_cancer_LN, file = output$combined_cancer_LN)
+}
+```
+

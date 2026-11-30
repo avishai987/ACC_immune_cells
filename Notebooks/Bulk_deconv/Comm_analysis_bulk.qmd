@@ -1,0 +1,385 @@
+---
+title: 'Communication analysis of bulk RNA-seq data' 
+author: "Avishai Wizel"
+date: '`r Sys.time()`'
+output: 
+  html_document: 
+    code_folding: hide
+    toc: yes
+    toc_collapse: yes
+    toc_float: 
+      collapsed: TRUE
+    number_sections: true
+    toc_depth: 2
+    df_print: paged
+params: 
+  data_out_dir: "./temp_data/" 
+---
+```{r}
+library(stringi)
+library(ggplot2)
+library(tidyverse)
+library(dplyr)
+library(data.table)
+library(print.rmd.tabs)
+library(grid)
+library(liana)
+```
+
+```{r setup}
+if(Sys.getenv("POSITRON") == "1"){
+    setwd(here::here())
+    params <- rmarkdown::yaml_front_matter(rstudioapi::getSourceEditorContext()$path)$params
+}
+```
+
+```{r}
+source("./pipe.R")
+input = pipeline$Comm_analysis_bulk$input
+output = pipeline$Comm_analysis_bulk$output
+```
+
+```{r}
+cs_results_dataset = input$cs_result_brayer #options: input$cs_result_dou, input$cs_result_ferrarotto, input$cs_result_brayer
+exprs_dataset = input$brayer_exprs #options: input$dou_exprs, input$ferra_exprs, input$brayer_exprs
+
+deconv_result = fread(cs_results_dataset) %>% as.data.frame()
+rownames(deconv_result) = deconv_result$Mixture
+deconv_result$Mixture <- NULL
+deconv_result
+
+expression_data = fread(exprs_dataset, header = TRUE, sep = "\t", stringsAsFactors = FALSE) %>% as.data.frame()
+rownames(expression_data) = expression_data$V1
+expression_data$V1 <- NULL
+expression_data
+
+
+
+liana_result_CD45_lum_myo = readRDS(file = input$liana_result_CD45_lum_myo)
+
+
+```
+
+# plot function 
+
+```{r}
+make_dotplot <- function(dataet,cell_types_1, cell_types_2, threshold, patients, target_cell = NULL, plot = TRUE){
+  filtered_results = data.frame()
+  # for each patient, filter the results that pass the threshold 
+  for (patient in names(dataet)){
+    if (is.null(dataet[[patient]])){
+      next()
+    }
+    patient_results = dataet[[patient]] %>%
+    # show only interactions between immune cells and cancer cells
+    dplyr::filter((source %in% cell_types_1 & target %in% cell_types_2) | 
+          (source %in% cell_types_2 & target %in% cell_types_1)) %>%
+    dplyr::filter(aggregate_rank <= threshold, ) %>%
+    dplyr::mutate(pair = paste0(source, "-", target)) %>%
+    mutate (patient = patient)
+    filtered_results = rbind(filtered_results, patient_results)
+  }
+
+  # calclaute mean "natmi.edge_specificity" and mean "sca.LRscore" of all patients for each ligand-receptor pair
+  filtered_results = filtered_results %>%
+    group_by(pair,ligand.complex, receptor.complex, source, target) %>%
+  summarise(
+    natmi.edge_specificity = mean(natmi.edge_specificity, na.rm = TRUE),
+    sca.LRscore = mean(sca.LRscore, na.rm = TRUE),
+    n_patients = n_distinct(patient),
+  ) %>%
+    ungroup() %>%
+    arrange(desc(natmi.edge_specificity))
+  
+  filtered_results = filtered_results %>% filter(n_patients %in% patients)
+
+  if (nrow(filtered_results) == 0){
+    message("No interactions found for the specified patients and threshold.")
+    return(NULL)
+  }
+  # Hierarchically cluster interactions using sca.LRscore across source-target pairs.
+  # The resulting order is passed to liana_dotplot through the input row order.
+  cluster_matrix = filtered_results %>%
+    mutate(
+      interaction = paste(ligand.complex, receptor.complex, sep = " -> "),
+      pair = paste(source, target, sep = " - ")
+    ) %>%
+    group_by(interaction, pair) %>%
+    summarise(sca.LRscore = mean(sca.LRscore, na.rm = TRUE), .groups = "drop") %>%
+    pivot_wider(
+      names_from = pair,
+      values_from = sca.LRscore,
+      values_fill = 0
+    ) %>%
+    tibble::column_to_rownames("interaction") %>%
+    as.matrix()
+
+  interaction_order = rownames(cluster_matrix)
+  if (nrow(cluster_matrix) > 1) {
+    interaction_order = interaction_order[hclust(
+      dist(cluster_matrix),
+      method = "complete"
+    )$order]
+  }
+
+  filtered_results = filtered_results %>%
+    mutate(
+      interaction = paste(ligand.complex, receptor.complex, sep = " -> "),
+      interaction = factor(interaction, levels = interaction_order)
+    ) %>%
+    arrange(interaction)
+
+  p = liana_dotplot(filtered_results,
+              source_groups = unique(filtered_results$source),
+                target_groups =  if (is.null(target_cell))  unique(filtered_results$target) else target_cell,
+                specificity  = "n_patients")+  
+                scale_size_area(
+                  max_size = 12,           # set the maximum size of the points
+                  breaks = c(1, 2, 3, 4)   # set the breaks for the legend
+                )+
+                  labs(size = "Number of patients")  +theme(axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1))+
+                  ggtitle(paste0("Significant interactions (< ", threshold, ") in at least ", min(patients), " patients\nSource"))
+  if (plot){
+    print(p)
+  }
+  return(p)
+}
+```
+
+```{r}
+cd4_subtypes = c("CD4_CM","CD4_EM","CD4_Naive")
+cd8_subtypes = c("CD8_CM","CD8_EM","CD8_Naive")
+cd4_activated_subtypes = c("CD4_CM","CD4_EM")
+cd8_activated_subtypes = c("CD8_CM","CD8_EM","CD8_TEMRA")
+naive_t_subtypes = c("CD4_Naive","CD8_Naive")
+
+cd4_sum = deconv_result %>% select(!!!cd4_subtypes) %>% rowSums()
+cd8_sum = deconv_result %>% select(!!!cd8_subtypes) %>% rowSums()
+cd4_activated_sum = deconv_result %>% select(!!!cd4_activated_subtypes) %>% rowSums()
+cd8_activated_sum = deconv_result %>% select(!!!cd8_activated_subtypes) %>% rowSums()
+naive_t_sum = deconv_result %>% select(!!!naive_t_subtypes) %>% rowSums()
+
+
+immune_cells_names = c( "Naive B", "CD8_Naive", "CD4_Naive", 
+"CD8_CM", "CD4_CM", "CD4_EM", "CD8_EM", "Plasmacytoid Dendritic", 
+"gdT", "Treg", "CD8_TEMRA", "Macrophages", "Basophils", "Neutrophils", 
+"MAIT", "Plasma B", "Myeloid Dendritic")
+
+immune_sum = rowSums(deconv_result[,immune_cells_names])
+deconv_result$cd4_immune_ratio = cd4_sum / immune_sum
+deconv_result$cd8_immune_ratio = cd8_sum / immune_sum
+deconv_result$cd4_activated_immune_ratio = cd4_activated_sum / immune_sum
+deconv_result$cd8_activated_immune_ratio = cd8_activated_sum / immune_sum
+deconv_result$naive_t_immune_ratio = naive_t_sum / immune_sum
+
+deconv_result$lum_ratio = deconv_result$Luminal/(deconv_result$Luminal + deconv_result$Myo)
+
+
+```
+
+```{r}
+liana_db = select_resource(c('Consensus')) [[1]]
+#take every row and extract the gene names from  "source_genesymbol"         "target_genesymbol" into a vector
+pairs_list <- split(unname(as.matrix(liana_db[, c("source_genesymbol", "target_genesymbol")])), 
+                    seq_len(nrow(liana_db)))
+names(pairs_list) <- paste0(liana_db$source_genesymbol, " -> ", liana_db$target_genesymbol)
+
+```
+
+
+
+# ligand to target cell fraction correlation
+
+
+# Thresholds
+```{r}
+threshold = 0.01
+patients = c(3,4)
+# Align T-cell labels with split_naive setting in pipe.R
+if (isTRUE(pipeline$run_liana_per_patient$params$split_naive)) {
+  immune_cells_to_include = c("CD4_activated", "CD8_activated", "T_Naive", "gdT", "Treg")
+  all_targets = list(
+    cd8 = c("CD8_activated", "cd8_activated_immune_ratio"),
+    cd4 = c("CD4_activated", "cd4_activated_immune_ratio"),
+    t_naive = c("T_Naive", "naive_t_immune_ratio"),
+    lum = c("Luminal", "lum_ratio")
+  )
+} else {
+  immune_cells_to_include = c("CD4_T", "CD8_T", "gdT", "Treg")
+  all_targets = list(
+    cd8 = c("CD8_T", "cd8_immune_ratio"),
+    cd4 = c("CD4_T", "cd4_immune_ratio"),
+    lum = c("Luminal", "lum_ratio")
+  )
+}
+cancer_cells_to_include = c("Luminal", "Myo")
+caf_types_to_include = c("pan.iCAF.2", "pan.pCAF", "pan.iCAF", "pan.dCAF", "pan.myCAF")
+```
+
+```{r}
+
+for (target_cell in all_targets){
+    target_cell_bulk = target_cell[[2]]
+    target_cell_liana = target_cell[[1]]
+    correlation_results <- purrr::map_dfr(pairs_list, function(pair) {
+    ligand <- pair[[1]]
+    target <- pair[[2]]
+
+    if (!ligand %in% rownames(expression_data)) {
+        return(data.frame(
+        ligand = ligand,
+        target = target,
+        correlation = NA_real_,
+        p_value = NA_real_,
+        n = 0L
+        ))
+    }
+
+    values <- data.frame(
+        ligand_expression = as.numeric(expression_data[ligand, ]),
+        target_fraction = as.numeric(
+        deconv_result[match(colnames(expression_data), rownames(deconv_result)), target_cell_bulk]
+        )
+    ) %>%
+        drop_na()
+
+    if (nrow(values) < 3 || sd(values$ligand_expression) == 0 ||
+        sd(values$target_fraction) == 0) {
+        return(data.frame(
+        ligand = ligand,
+        target = target,
+        correlation = NA_real_,
+        p_value = NA_real_,
+        n = nrow(values)
+        ))
+    }
+
+    test <- cor.test(
+        values$ligand_expression,
+        values$target_fraction,
+        method = "pearson"
+    )
+
+    data.frame(
+        ligand = ligand,
+        target = target,
+        correlation = unname(test$estimate),
+        p_value = test$p.value,
+        n = nrow(values)
+    )
+    })
+    correlation_results$fdr = p.adjust(correlation_results$p_value, method = "fdr")
+    correlation_results = correlation_results %>% mutate(interaction = paste0(ligand, " -> ", target))
+    message(cli::col_blue(paste("Bulk results for", target_cell_liana)))
+
+    print(head(correlation_results))
+
+    bulk_sig_interactions_df = correlation_results %>% filter(fdr < 0.05) %>% arrange(desc(correlation))  
+    bulk_sig_interactions = bulk_sig_interactions_df %>% pull(interaction)
+    message(cli::col_blue(paste("Bulk significant results for", target_cell_liana)))
+
+    print(head(bulk_sig_interactions))
+    print(length(bulk_sig_interactions))
+
+
+    p = make_dotplot(liana_result_CD45_lum_myo, immune_cells_to_include, cancer_cells_to_include, threshold, patients = patients,plot  =F)
+    if (is.null(p)) {
+        message(cli::col_yellow(paste("No LIANA interactions found for", target_cell_liana)))
+        next
+    }
+    liana_sig_interactions = p$data %>% filter(target == target_cell_liana) %>% pull(interaction)
+    message(cli::col_green(paste("Liana significant results for", target_cell_liana)))
+    print(liana_sig_interactions)
+    message(cli::col_green(paste("Intersecting interactions:")))
+    print(intersect(liana_sig_interactions,bulk_sig_interactions))
+}   
+
+
+```
+
+
+
+
+# Option 2- bulk validation only for the significant interactions found in LIANA analysis
+
+
+```{r}
+for (target_cell in all_targets){
+    target_cell_bulk = target_cell[[2]]
+    target_cell_liana = target_cell[[1]]
+    p = make_dotplot(liana_result_CD45_lum_myo, immune_cells_to_include, cancer_cells_to_include, threshold, patients = patients,plot  =F)
+    if (is.null(p)) {
+        message(cli::col_yellow(paste("No LIANA interactions found for", target_cell_liana)))
+        next
+    }
+    liana_sig_interactions = p$data %>% filter(target == target_cell_liana) %>% pull(interaction)
+
+    all_pairs_filtered = pairs_list[names(pairs_list) %in% liana_sig_interactions]
+    if (length(all_pairs_filtered) == 0) {
+        message(cli::col_yellow(paste("No matching L-R pairs in pairs_list for", target_cell_liana)))
+        next
+    }
+    correlation_results <- purrr::map_dfr(all_pairs_filtered, function(pair) {
+        ligand <- pair[[1]]
+        target <- pair[[2]]
+
+        if (!ligand %in% rownames(expression_data)) {
+            return(data.frame(
+            ligand = ligand,
+            target = target,
+            target_cell_bulk = target_cell_bulk,
+            correlation = NA_real_,
+            p_value = NA_real_,
+            n = 0L
+            ))
+        }
+
+        values <- data.frame(
+            ligand_expression = as.numeric(expression_data[ligand, ]),
+            target_fraction = as.numeric(
+            deconv_result[match(colnames(expression_data), rownames(deconv_result)), target_cell_bulk]
+            )
+        ) %>%
+            drop_na()
+
+        if (nrow(values) < 3 || sd(values$ligand_expression) == 0 ||
+            sd(values$target_fraction) == 0) {
+            return(data.frame(
+            ligand = ligand,
+            target = target,
+            target_cell_bulk = target_cell_bulk,
+            correlation = NA_real_,
+            p_value = NA_real_,
+            n = nrow(values)
+            ))
+        }
+
+        test <- cor.test(
+            values$ligand_expression,
+            values$target_fraction,
+            method = "pearson"
+        )
+
+        data.frame(
+            ligand = ligand,
+            target = target,
+            target_cell_bulk = target_cell_bulk,
+            correlation = unname(test$estimate),
+            p_value = test$p.value,
+            n = nrow(values)
+        )
+    })
+    correlation_results$fdr = p.adjust(correlation_results$p_value, method = "fdr")
+    correlation_results = correlation_results %>% mutate(interaction = paste0(ligand, " -> ", target))
+    message(cli::col_blue(paste("Bulk results for", target_cell_liana)))
+
+    print((correlation_results))
+
+    bulk_sig_interactions_df = correlation_results %>% filter(fdr < 0.05) %>% arrange(desc(correlation))  
+    bulk_sig_interactions = bulk_sig_interactions_df %>% pull(interaction)
+    message(cli::col_blue(paste("Bulk significant results for", target_cell_liana)))
+
+    print((bulk_sig_interactions))
+    print(length(bulk_sig_interactions))
+}
+```

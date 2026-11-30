@@ -272,5 +272,6 @@ caf = subset(acc_immune,subset = cell_identity == "CAF")
 
 ```{r}
 saveRDS(object = caf,file = params$data_out_dir %s+% basename(output$caf))
+saveRDS(object = acc_immune, file = params$data_out_dir %s+% basename(output$acc_immune_labeled))
 ```
 

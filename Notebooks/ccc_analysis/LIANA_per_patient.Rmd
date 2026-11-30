@@ -214,6 +214,18 @@ print(p)
 ```
 
 ```{r}
+if (!is.null(p)) {
+  svg_filename <- paste0("t_cells_to_lum-myo_nectin_1+patients_", threshold, ".svg")
+  svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
+                   width = ceiling(ncol(p$data) * 3),
+                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+  print(p)
+  dev.off()
+
+}
+```
+
+```{r}
 #| fig-height: 12
 #| fig-width: 12
 adhesion_retention_genes = c("SELL","ITGA4","ITGB2","CD44","JAML","PECAM1","CXCR4","CCR4","CD69")

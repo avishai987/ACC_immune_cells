@@ -33,7 +33,8 @@ pipeline[["cell_types"]] = list(
     immune = "./Reports/02_cell_type_assignment/immune.RDS",
     cancer = "./Reports/02_cell_type_assignment/cancer.RDS",
     acc_cancer_pri = "./Reports/02_cell_type_assignment/acc_cancer_pri.RDS",
-    caf = "./Reports/02_cell_type_assignment/caf.RDS"
+    caf = "./Reports/02_cell_type_assignment/caf.RDS",
+    acc_immune_labeled = "./Reports/02_cell_type_assignment/acc_immune_labeled.RDS"
     )
 )
 
@@ -92,11 +93,35 @@ pipeline[["caf_subtypes"]] = list(
   )
 )
 
+pipeline[["combine_datasets"]] = list(
+  input = list(
+    script = "./Notebooks/Combine_datasets.Rmd",
+    acc_immune_labeled = pipeline$cell_types$output$acc_immune_labeled,
+    cancer = pipeline$cell_types$output$cancer,
+    acc_cancer_pri = pipeline$cell_types$output$acc_cancer_pri,
+    immune_with_cell_types = pipeline$immune_identity$output$immune_with_cell_types,
+    t_cells_labled = pipeline$Tcells_types$output$t_cells_labled,
+    caf_with_subtypes = pipeline$caf_subtypes$output$caf_with_subtypes
+  ),
+  output = list(
+    report = "./Reports/ccc_analysis/Combine_datasets/Combine_datasets.html",
+    combined_all = "./Reports/ccc_analysis/Combine_datasets/combined_all.RDS",
+    combined_acc_immune_caf = "./Reports/ccc_analysis/Combine_datasets/combined_acc_immune_caf.RDS",
+    combined_tme_pri = "./Reports/ccc_analysis/Combine_datasets/combined_tme_pri.RDS",
+    combined_tme_LN = "./Reports/ccc_analysis/Combine_datasets/combined_tme_LN.RDS",
+    combined_cancer_pri = "./Reports/ccc_analysis/Combine_datasets/combined_cancer_pri.RDS",
+    combined_cancer_LN = "./Reports/ccc_analysis/Combine_datasets/combined_cancer_LN.RDS"
+  ),
+  params = list(
+    lum_myo_cutoff = 0
+  )
+)
+
 pipeline[["umap_clustering"]] = list(
   input = list(
     script = "./Notebooks/05_UMAP_clustering.Rmd",
-    acc_immune = pipeline$pre_process$output$acc_immune,
-    acc_cancer_pri = pipeline$cell_types$output$acc_cancer_pri,
+    combined_all = pipeline$combine_datasets$output$combined_all,
+    combined_tme_pri = pipeline$combine_datasets$output$combined_tme_pri,
     immune_with_cell_types = pipeline$immune_identity$output$immune_with_cell_types,
     t_cells_labled = pipeline$Tcells_types$output$t_cells_labled,
     caf_with_subtypes = pipeline$caf_subtypes$output$caf_with_subtypes,
@@ -112,7 +137,7 @@ pipeline[["umap_clustering"]] = list(
 pipeline[["cancer_pathway_analysis"]] = list(
   input = list(
     script = "./Notebooks/06_immune_markers_ACC.Rmd",
-    acc_cancer_pri = pipeline$cell_types$output$acc_cancer_pri,
+    combined_cancer_pri = pipeline$combine_datasets$output$combined_cancer_pri,
     immmune_genes = "input_data/all_direct_and_indirect_annotations_to_GO_immune_system_process.txt"
   ),
   output = list(
@@ -123,40 +148,43 @@ pipeline[["cancer_pathway_analysis"]] = list(
 
 
 ######################################## LIANA+Nichenet ###############################################
-# pipeline[["run_liana"]] = list(
-#   input = list(
-#     script = "./Notebooks/ccc_analysis/run_LIANA.Rmd",
-#     t_cells_labled = pipeline$Tcells_types$output$t_cells_labled,
-#     cancer = pipeline$cell_types$output$cancer,
-#     caf = pipeline$cell_types$output$caf,
-#     caf_signatures = "./input_data/NIHMS1678398-supplement-2.xlsx",
-#     immune_with_cell_types = pipeline$immune_identity$output$immune_with_cell_types),
-#   output = list(
-#     report = "Reports/ccc_analysis/run_LIANA/run_LIANA.html",
-#     liana_result = "Reports/ccc_analysis/run_LIANA/liana_result.RDS"
-#   )
-# )
+pipeline[["run_liana"]] = list(
+  input = list(
+    script = "./Notebooks/ccc_analysis/run_LIANA.Rmd",
+    combined_tme_pri = pipeline$combine_datasets$output$combined_tme_pri
+  ),
+  params = list(
+    split_naive = T,
+    debug = F
+  ),
+  output = list(
+    report = "Reports/ccc_analysis/run_LIANA/run_LIANA.html",
+    liana_result = "Reports/ccc_analysis/run_LIANA/liana_result.RDS"
+  )
+)
 
-
-# pipeline[["liana"]] = list(
-#   input = list(
-#     script = "./Notebooks/ccc_analysis/Liana.Rmd",
-#     liana_result = pipeline$run_liana$output$liana_result
-#   ),
-#   output = list(
-#     report = "Reports/ccc_analysis/Liana/Liana.html"
-#   )
-# )
+pipeline[["liana"]] = list(
+  input = list(
+    script = "./Notebooks/ccc_analysis/Liana.Rmd",
+    liana_result = pipeline$run_liana$output$liana_result,
+    combined_tme_pri = pipeline$combine_datasets$output$combined_tme_pri
+  ),
+  params = list(
+    threshold = 0.01,
+    min_pct = 0.1,
+    debug = F
+  ),
+  output = list(
+    report = "Reports/ccc_analysis/Liana/Liana.html"
+  )
+)
 
 
 # run with --cpus-per-task=4 --mem=45G 
 pipeline[["run_liana_per_patient"]] = list(
   input = list(
     script = "./Notebooks/ccc_analysis/run_LIANA_per_patient.Rmd",
-    t_cells_labled = pipeline$Tcells_types$output$t_cells_labled,
-    cancer = pipeline$cell_types$output$cancer,
-    caf_with_subtypes = pipeline$caf_subtypes$output$caf_with_subtypes,
-    immune_with_cell_types = pipeline$immune_identity$output$immune_with_cell_types),
+    combined_tme_pri = pipeline$combine_datasets$output$combined_tme_pri),
 
   params = list(
     debug = F,
@@ -222,11 +250,8 @@ pipeline[["nichenet_analysis"]] = list(
 pipeline[["Nichenet_targets_GSEA"]] = list(
   input = list(
     script = "./Notebooks/ccc_analysis/Nichenet_targets_GSEA.Rmd",
-    acc_cancer_pri = pipeline$cell_types$output$acc_cancer_pri,
-    acc_caf_cells = pipeline$cell_types$output$caf,
+    combined_tme_pri = pipeline$combine_datasets$output$combined_tme_pri,
     t_cells_labled = pipeline$Tcells_types$output$t_cells_labled,
-    caf_with_subtypes = pipeline$caf_subtypes$output$caf_with_subtypes,
-    immune_with_cell_types = pipeline$immune_identity$output$immune_with_cell_types,
     liana_result_CD45_lum_myo = pipeline$run_liana_per_patient$output$liana_result_CD45_lum_myo,
     T_pathways_for_Nichenet = pipeline$pathways_for_Nichenet$output$T_pathways_for_Nichenet,
     starCAT_pathways_metadata = "input_data/starCAT/starCAT_PMC11092745_Supplementary_Tables.xlsx"
@@ -246,10 +271,7 @@ pipeline[["Nichenet_targets_GSEA"]] = list(
 pipeline[["TPM_for_signature_matrix"]] = list(
   input = list(
     script = "./Notebooks/Bulk_deconv/Creat_TPM_matrix_for_csx_signature.Rmd",
-    t_cells_labled = pipeline$Tcells_types$output$t_cells_labled,
-    cancer = pipeline$cell_types$output$cancer,
-    caf = pipeline$cell_types$output$caf,
-    immune_with_cell_types = pipeline$immune_identity$output$immune_with_cell_types
+    combined_acc_immune_caf = pipeline$combine_datasets$output$combined_acc_immune_caf
   ),
   output = list(
     report = "Reports/Bulk_deconv/Creat_TPM_matrix_for_csx_signature/Creat_TPM_matrix_for_csx_signature.html",
@@ -257,6 +279,7 @@ pipeline[["TPM_for_signature_matrix"]] = list(
   ),
   params = list(
     only_primary = F,
+    use_var_genes = F,
     top_var_genes = 10000
   )
 )
@@ -388,7 +411,7 @@ pipeline[["Survival_analysis"]] = list(
 pipeline[["sipsic_run"]] = list(
   input = list(
     script = "./Notebooks/Pathway_analysis/09_sipsic_run.Rmd",
-    acc_cancer_pri = pipeline$cell_types$output$acc_cancer_pri,
+    combined_cancer_pri = pipeline$combine_datasets$output$combined_cancer_pri,
     canonical_pathways = "./input_data/h.all.v2025.1.Hs.symbols.gmt"
   ),
   output = list(

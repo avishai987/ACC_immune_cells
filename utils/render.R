@@ -6,11 +6,7 @@ knitr::opts_knit$set(progress = TRUE, verbose = TRUE) #print commands when rende
 
 script = pipeline[[args[[1]]]]$input$script
 report = pipeline[[args[[1]]]]$output$report
-if (is.null(pipeline[[args[[1]]]]$params)) {
-  set_params = list()
-} else {
-  set_params = pipeline[[args[[1]]]]$params
-}
+set_params = list()
 
 library(fs)
 library(rmarkdown)

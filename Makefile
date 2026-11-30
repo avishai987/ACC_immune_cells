@@ -2,7 +2,7 @@
 
 .Phony: all
 
-all: pre_process cell_types immune_identity starCAT Tcells_types caf_subtypes umap_clustering cancer_pathway_analysis run_liana_per_patient Liana_per_patient pathways_for_Nichenet nichenet_analysis Nichenet_targets_GSEA TPM_for_signature_matrix create_dou_matrix create_ferrarotto_matrix create_brayer_matrix Dou_CIBERSORT_analysis ferrarotto_CIBERSORT_analysis Brayer_CIBERSORT_analysis Comm_analysis_bulk Survival_analysis sipsic_run sipsic_analysis
+all: pre_process cell_types immune_identity starCAT Tcells_types caf_subtypes combine_datasets umap_clustering cancer_pathway_analysis run_liana liana run_liana_per_patient Liana_per_patient pathways_for_Nichenet nichenet_analysis Nichenet_targets_GSEA TPM_for_signature_matrix create_dou_matrix create_ferrarotto_matrix create_brayer_matrix Dou_CIBERSORT_analysis ferrarotto_CIBERSORT_analysis Brayer_CIBERSORT_analysis Comm_analysis_bulk Survival_analysis sipsic_run sipsic_analysis
 
 # ============
 # pre_process
@@ -18,10 +18,10 @@ pre_process: ./Reports/01_pre-process/01_pre-process.html ./Reports/01_pre-proce
 # cell_types
 # ============
 
-cell_types: ./Reports/02_cell_type_assignment/02_cell_type_assignment.html ./Reports/02_cell_type_assignment/immune.RDS ./Reports/02_cell_type_assignment/cancer.RDS ./Reports/02_cell_type_assignment/acc_cancer_pri.RDS ./Reports/02_cell_type_assignment/caf.RDS
+cell_types: ./Reports/02_cell_type_assignment/02_cell_type_assignment.html ./Reports/02_cell_type_assignment/immune.RDS ./Reports/02_cell_type_assignment/cancer.RDS ./Reports/02_cell_type_assignment/acc_cancer_pri.RDS ./Reports/02_cell_type_assignment/caf.RDS ./Reports/02_cell_type_assignment/acc_immune_labeled.RDS
 	@echo  $@ is up to date 
 
-./Reports/02_cell_type_assignment/02_cell_type_assignment.html ./Reports/02_cell_type_assignment/immune.RDS ./Reports/02_cell_type_assignment/cancer.RDS ./Reports/02_cell_type_assignment/acc_cancer_pri.RDS ./Reports/02_cell_type_assignment/caf.RDS &: ./Notebooks/02_cell_type_assignment.Rmd ./Reports/01_pre-process/acc_immune.RDS input_data/oncotarget-05-12528-s001_acchigh.txt
+./Reports/02_cell_type_assignment/02_cell_type_assignment.html ./Reports/02_cell_type_assignment/immune.RDS ./Reports/02_cell_type_assignment/cancer.RDS ./Reports/02_cell_type_assignment/acc_cancer_pri.RDS ./Reports/02_cell_type_assignment/caf.RDS ./Reports/02_cell_type_assignment/acc_immune_labeled.RDS &: ./Notebooks/02_cell_type_assignment.Rmd ./Reports/01_pre-process/acc_immune.RDS input_data/oncotarget-05-12528-s001_acchigh.txt
 	Rscript ./utils/render.R cell_types
 
 # ============
@@ -65,13 +65,23 @@ caf_subtypes: ./Reports/CAF_subtypes/CAF_subtypes.html ./Reports/CAF_subtypes/ca
 	Rscript ./utils/render.R caf_subtypes
 
 # ============
+# combine_datasets
+# ============
+
+combine_datasets: ./Reports/ccc_analysis/Combine_datasets/Combine_datasets.html ./Reports/ccc_analysis/Combine_datasets/combined_all.RDS ./Reports/ccc_analysis/Combine_datasets/combined_acc_immune_caf.RDS ./Reports/ccc_analysis/Combine_datasets/combined_tme_pri.RDS ./Reports/ccc_analysis/Combine_datasets/combined_tme_LN.RDS ./Reports/ccc_analysis/Combine_datasets/combined_cancer_pri.RDS ./Reports/ccc_analysis/Combine_datasets/combined_cancer_LN.RDS
+	@echo  $@ is up to date with params: lum_myo_cutoff = 0
+
+./Reports/ccc_analysis/Combine_datasets/Combine_datasets.html ./Reports/ccc_analysis/Combine_datasets/combined_all.RDS ./Reports/ccc_analysis/Combine_datasets/combined_acc_immune_caf.RDS ./Reports/ccc_analysis/Combine_datasets/combined_tme_pri.RDS ./Reports/ccc_analysis/Combine_datasets/combined_tme_LN.RDS ./Reports/ccc_analysis/Combine_datasets/combined_cancer_pri.RDS ./Reports/ccc_analysis/Combine_datasets/combined_cancer_LN.RDS &: ./Notebooks/Combine_datasets.Rmd ./Reports/02_cell_type_assignment/acc_immune_labeled.RDS ./Reports/02_cell_type_assignment/cancer.RDS ./Reports/02_cell_type_assignment/acc_cancer_pri.RDS ./Reports/03_immune_cell_types/immune_with_cell_types.RDS ./Reports/04_Tcells_types/t_cells_labled.RDS ./Reports/CAF_subtypes/caf_with_subtypes.RDS
+	Rscript ./utils/render.R combine_datasets
+
+# ============
 # umap_clustering
 # ============
 
 umap_clustering: ./Reports/05_UMAP_clustering/05_UMAP_clustering.html
 	@echo  $@ is up to date 
 
-./Reports/05_UMAP_clustering/05_UMAP_clustering.html &: ./Notebooks/05_UMAP_clustering.Rmd ./Reports/01_pre-process/acc_immune.RDS ./Reports/02_cell_type_assignment/acc_cancer_pri.RDS ./Reports/03_immune_cell_types/immune_with_cell_types.RDS ./Reports/04_Tcells_types/t_cells_labled.RDS ./Reports/CAF_subtypes/caf_with_subtypes.RDS ./input_data/NIHMS1678398-supplement-2.xlsx
+./Reports/05_UMAP_clustering/05_UMAP_clustering.html &: ./Notebooks/05_UMAP_clustering.Rmd ./Reports/ccc_analysis/Combine_datasets/combined_all.RDS ./Reports/ccc_analysis/Combine_datasets/combined_tme_pri.RDS ./Reports/03_immune_cell_types/immune_with_cell_types.RDS ./Reports/04_Tcells_types/t_cells_labled.RDS ./Reports/CAF_subtypes/caf_with_subtypes.RDS ./input_data/NIHMS1678398-supplement-2.xlsx
 	Rscript ./utils/render.R umap_clustering
 
 # ============
@@ -81,8 +91,28 @@ umap_clustering: ./Reports/05_UMAP_clustering/05_UMAP_clustering.html
 cancer_pathway_analysis: ./Reports/06_immune_markers_ACC/06_immune_markers_ACC.html ./Reports/06_immune_markers_ACC/signif_deg.rds
 	@echo  $@ is up to date 
 
-./Reports/06_immune_markers_ACC/06_immune_markers_ACC.html ./Reports/06_immune_markers_ACC/signif_deg.rds &: ./Notebooks/06_immune_markers_ACC.Rmd ./Reports/02_cell_type_assignment/acc_cancer_pri.RDS input_data/all_direct_and_indirect_annotations_to_GO_immune_system_process.txt
+./Reports/06_immune_markers_ACC/06_immune_markers_ACC.html ./Reports/06_immune_markers_ACC/signif_deg.rds &: ./Notebooks/06_immune_markers_ACC.Rmd ./Reports/ccc_analysis/Combine_datasets/combined_cancer_pri.RDS input_data/all_direct_and_indirect_annotations_to_GO_immune_system_process.txt
 	Rscript ./utils/render.R cancer_pathway_analysis
+
+# ============
+# run_liana
+# ============
+
+run_liana: Reports/ccc_analysis/run_LIANA/run_LIANA.html Reports/ccc_analysis/run_LIANA/liana_result.RDS
+	@echo  $@ is up to date with params: split_naive = TRUE, debug = FALSE
+
+Reports/ccc_analysis/run_LIANA/run_LIANA.html Reports/ccc_analysis/run_LIANA/liana_result.RDS &: ./Notebooks/ccc_analysis/run_LIANA.Rmd ./Reports/ccc_analysis/Combine_datasets/combined_tme_pri.RDS
+	Rscript ./utils/render.R run_liana
+
+# ============
+# liana
+# ============
+
+liana: Reports/ccc_analysis/Liana/Liana.html
+	@echo  $@ is up to date with params: threshold = 0.01, min_pct = 0.1, debug = FALSE
+
+Reports/ccc_analysis/Liana/Liana.html &: ./Notebooks/ccc_analysis/Liana.Rmd Reports/ccc_analysis/run_LIANA/liana_result.RDS ./Reports/ccc_analysis/Combine_datasets/combined_tme_pri.RDS
+	Rscript ./utils/render.R liana
 
 # ============
 # run_liana_per_patient
@@ -91,7 +121,7 @@ cancer_pathway_analysis: ./Reports/06_immune_markers_ACC/06_immune_markers_ACC.h
 run_liana_per_patient: Reports/ccc_analysis/run_LIANA_per_patient/split_naive/liana_result_CD45-caf.RDS Reports/ccc_analysis/run_LIANA_per_patient/split_naive/liana_result_CD45-cancer.RDS Reports/ccc_analysis/run_LIANA_per_patient/split_naive/liana_result_CD45-lum-myo.RDS Reports/ccc_analysis/run_LIANA_per_patient/split_naive/run_LIANA_per_patient.html
 	@echo  $@ is up to date with params: debug = FALSE, split_naive = TRUE
 
-Reports/ccc_analysis/run_LIANA_per_patient/split_naive/liana_result_CD45-caf.RDS Reports/ccc_analysis/run_LIANA_per_patient/split_naive/liana_result_CD45-cancer.RDS Reports/ccc_analysis/run_LIANA_per_patient/split_naive/liana_result_CD45-lum-myo.RDS Reports/ccc_analysis/run_LIANA_per_patient/split_naive/run_LIANA_per_patient.html &: ./Notebooks/ccc_analysis/run_LIANA_per_patient.Rmd ./Reports/04_Tcells_types/t_cells_labled.RDS ./Reports/02_cell_type_assignment/cancer.RDS ./Reports/CAF_subtypes/caf_with_subtypes.RDS ./Reports/03_immune_cell_types/immune_with_cell_types.RDS
+Reports/ccc_analysis/run_LIANA_per_patient/split_naive/liana_result_CD45-caf.RDS Reports/ccc_analysis/run_LIANA_per_patient/split_naive/liana_result_CD45-cancer.RDS Reports/ccc_analysis/run_LIANA_per_patient/split_naive/liana_result_CD45-lum-myo.RDS Reports/ccc_analysis/run_LIANA_per_patient/split_naive/run_LIANA_per_patient.html &: ./Notebooks/ccc_analysis/run_LIANA_per_patient.Rmd ./Reports/ccc_analysis/Combine_datasets/combined_tme_pri.RDS
 	Rscript ./utils/render.R run_liana_per_patient
 
 # ============
@@ -131,7 +161,7 @@ Reports/ccc_analysis/Nichenet_analysis/Nichenet.html Reports/ccc_analysis/Nichen
 Nichenet_targets_GSEA: Reports/ccc_analysis/Nichenet_targets_GSEA/0.01_split_naive/Nichenet_targets_GSEA.html
 	@echo  $@ is up to date with params: threshold = 0.01, split_naive = TRUE
 
-Reports/ccc_analysis/Nichenet_targets_GSEA/0.01_split_naive/Nichenet_targets_GSEA.html &: ./Notebooks/ccc_analysis/Nichenet_targets_GSEA.Rmd ./Reports/02_cell_type_assignment/acc_cancer_pri.RDS ./Reports/02_cell_type_assignment/caf.RDS ./Reports/04_Tcells_types/t_cells_labled.RDS ./Reports/CAF_subtypes/caf_with_subtypes.RDS ./Reports/03_immune_cell_types/immune_with_cell_types.RDS Reports/ccc_analysis/run_LIANA_per_patient/split_naive/liana_result_CD45-lum-myo.RDS Reports/ccc_analysis/pathways_for_Nichenet/T_pathways_for_Nichenet.RDS input_data/starCAT/starCAT_PMC11092745_Supplementary_Tables.xlsx
+Reports/ccc_analysis/Nichenet_targets_GSEA/0.01_split_naive/Nichenet_targets_GSEA.html &: ./Notebooks/ccc_analysis/Nichenet_targets_GSEA.Rmd ./Reports/ccc_analysis/Combine_datasets/combined_tme_pri.RDS ./Reports/04_Tcells_types/t_cells_labled.RDS Reports/ccc_analysis/run_LIANA_per_patient/split_naive/liana_result_CD45-lum-myo.RDS Reports/ccc_analysis/pathways_for_Nichenet/T_pathways_for_Nichenet.RDS input_data/starCAT/starCAT_PMC11092745_Supplementary_Tables.xlsx
 	Rscript ./utils/render.R Nichenet_targets_GSEA
 
 # ============
@@ -139,9 +169,9 @@ Reports/ccc_analysis/Nichenet_targets_GSEA/0.01_split_naive/Nichenet_targets_GSE
 # ============
 
 TPM_for_signature_matrix: Reports/Bulk_deconv/Creat_TPM_matrix_for_csx_signature/Creat_TPM_matrix_for_csx_signature.html Reports/Bulk_deconv/Creat_TPM_matrix_for_csx_signature/acc_tpm_for_signature_matrix.txt
-	@echo  $@ is up to date with params: only_primary = FALSE, top_var_genes = 10000
+	@echo  $@ is up to date with params: only_primary = FALSE, use_var_genes = FALSE, top_var_genes = 10000
 
-Reports/Bulk_deconv/Creat_TPM_matrix_for_csx_signature/Creat_TPM_matrix_for_csx_signature.html Reports/Bulk_deconv/Creat_TPM_matrix_for_csx_signature/acc_tpm_for_signature_matrix.txt &: ./Notebooks/Bulk_deconv/Creat_TPM_matrix_for_csx_signature.Rmd ./Reports/04_Tcells_types/t_cells_labled.RDS ./Reports/02_cell_type_assignment/cancer.RDS ./Reports/02_cell_type_assignment/caf.RDS ./Reports/03_immune_cell_types/immune_with_cell_types.RDS
+Reports/Bulk_deconv/Creat_TPM_matrix_for_csx_signature/Creat_TPM_matrix_for_csx_signature.html Reports/Bulk_deconv/Creat_TPM_matrix_for_csx_signature/acc_tpm_for_signature_matrix.txt &: ./Notebooks/Bulk_deconv/Creat_TPM_matrix_for_csx_signature.Rmd ./Reports/ccc_analysis/Combine_datasets/combined_acc_immune_caf.RDS
 	Rscript ./utils/render.R TPM_for_signature_matrix
 
 # ============
@@ -231,7 +261,7 @@ Reports/Bulk_deconv/Survival/Survival.html &: ./Notebooks/Bulk_deconv/Survival.Q
 sipsic_run: Reports/Pathway_analysis/09_sipsic_run/09_sipsic_run.html Reports/Pathway_analysis/09_sipsic_run/sipsic_matrix.RDS
 	@echo  $@ is up to date 
 
-Reports/Pathway_analysis/09_sipsic_run/09_sipsic_run.html Reports/Pathway_analysis/09_sipsic_run/sipsic_matrix.RDS &: ./Notebooks/Pathway_analysis/09_sipsic_run.Rmd ./Reports/02_cell_type_assignment/acc_cancer_pri.RDS ./input_data/h.all.v2025.1.Hs.symbols.gmt
+Reports/Pathway_analysis/09_sipsic_run/09_sipsic_run.html Reports/Pathway_analysis/09_sipsic_run/sipsic_matrix.RDS &: ./Notebooks/Pathway_analysis/09_sipsic_run.Rmd ./Reports/ccc_analysis/Combine_datasets/combined_cancer_pri.RDS ./input_data/h.all.v2025.1.Hs.symbols.gmt
 	Rscript ./utils/render.R sipsic_run
 
 # ============

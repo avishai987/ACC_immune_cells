@@ -196,8 +196,8 @@ p = make_dotplot(liana_result_CD45_lum_myo, immune_cells_to_include, cancer_cell
 if (!is.null(p)) {
   svg_filename <- paste0("t_cells_to_lum-myo_1+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -217,8 +217,8 @@ print(p)
 if (!is.null(p)) {
   svg_filename <- paste0("t_cells_to_lum-myo_nectin_1+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -243,8 +243,8 @@ print(p)
 if (!is.null(p)) {
   svg_filename <- paste0("t_cells_to_lum-myo_adhesion_1+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -262,8 +262,8 @@ p = make_dotplot(liana_result_CD45_lum_myo, immune_cells_to_include, cancer_cell
 if (!is.null(p)) {
   svg_filename <- paste0("t_cells_to_lum-myo_2+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -281,8 +281,8 @@ p = make_dotplot(liana_result_CD45_lum_myo, immune_cells_to_include, cancer_cell
 if (!is.null(p)) {
   svg_filename <- paste0("t_cells_to_lum-myo_3+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -301,8 +301,8 @@ p = make_dotplot(liana_result_CD45_cancer, immune_cells_to_include, "Cancer", th
 if (!is.null(p)) {
   svg_filename <- paste0("t_cells_to_cancer_1+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -320,8 +320,8 @@ p = make_dotplot(liana_result_CD45_cancer, immune_cells_to_include, "Cancer", th
 if (!is.null(p)) {
   svg_filename <- paste0("t_cells_to_cancer_2+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -339,8 +339,8 @@ p = make_dotplot(liana_result_CD45_cancer, immune_cells_to_include, "Cancer", th
 if (!is.null(p)) {
   svg_filename <- paste0("t_cells_to_cancer_3+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -359,8 +359,8 @@ p = make_dotplot(liana_result_CD45_caf, immune_cells_to_include, caf_types_to_in
 if (!is.null(p)) {
   svg_filename <- paste0("t_cells_to_caf_1+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -380,8 +380,8 @@ p = make_dotplot(liana_result_CD45_caf, immune_cells_to_include, caf_types_to_in
 if (!is.null(p)) {
   svg_filename <- paste0("t_cells_to_caf_2+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -401,8 +401,8 @@ p = make_dotplot(liana_result_CD45_caf, immune_cells_to_include, caf_types_to_in
 if (!is.null(p)) {
   svg_filename <- paste0("t_cells_to_caf_3+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -420,8 +420,8 @@ p = make_dotplot(liana_result_CD45_caf_source, immune_cells_to_include, caf_type
 if (!is.null(p)) {
   svg_filename <- paste0("caf_to_Tcells_3+patients_", threshold, ".svg")
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 

@@ -24,7 +24,7 @@ library(Seurat)
 
 
 ```{r setup}
-if (Sys.getenv("POSITRON") == "1" | Sys.getenv("TERM_PROGRAM") == "vscode") {
+if (interactive() && (Sys.getenv("POSITRON") == "1" | Sys.getenv("TERM_PROGRAM") == "vscode")) {
   setwd(here::here())
   params <- rmarkdown::yaml_front_matter(rstudioapi::getSourceEditorContext()$path)$params
 }
@@ -115,10 +115,14 @@ top_liana <- liana_results %>%
 # Annotate per-patient expression on top pooled hits from Cancer/CAF -> T cells
 top_tme <- top_liana %>%
   filter(source %in% c(cancer_cells, caf_cells) & target %in% t_cells) %>%
+  mutate(
+    is_nectin = startsWith(ligand.complex, "NECTIN") | receptor.complex == "CDH1",
+    is_chemokine = grepl("^(CXCL|CCL)", ligand.complex) | grepl("^(CXCR|CCR)", receptor.complex)
+  ) %>%
   add_patient_recurrence(seurat_obj = acc_tme, min_pct = run_params$min_pct)
 
 top_tme %>%
-  select(source, target, ligand.complex, receptor.complex, aggregate_rank,
+  select(source, target, ligand.complex, receptor.complex, is_nectin, is_chemokine, aggregate_rank,
          natmi.edge_specificity, sca.LRscore,
          n_patients_ligand, patients_ligand, n_patients_receptor, patients_receptor)
 ```
@@ -130,11 +134,23 @@ top_cancer_t <- top_tme %>%
   filter(source %in% cancer_cells & target %in% t_cells)
 
 if (nrow(top_cancer_t) > 0) {
-  liana_dotplot(
+  p <- liana_dotplot(
     liana_results %>% inner_join(distinct(top_cancer_t, ligand.complex, receptor.complex), by = c("ligand.complex", "receptor.complex")),
     source_groups = cancer_cells,
     target_groups = t_cells
   ) + ggtitle(paste0("Pooled LIANA: Cancer -> T cells (rank <= ", run_params$threshold, ")"))
+
+  # Highlight NECTIN / CDH1 interactions on the y-axis
+  nectin_interactions <- top_cancer_t %>%
+    filter(is_nectin) %>%
+    mutate(interaction = paste(ligand.complex, receptor.complex, sep = " -> ")) %>%
+    pull(interaction) %>%
+    unique()
+  y_labels <- levels(p$data$interaction)
+  p + theme(axis.text.y = element_text(
+    color = ifelse(y_labels %in% nectin_interactions, "red", "black"),
+    face = ifelse(y_labels %in% nectin_interactions, "bold", "plain")
+  ))
 }
 ```
 
@@ -144,11 +160,23 @@ top_caf_t <- top_tme %>%
   filter(source %in% caf_cells & target %in% t_cells)
 
 if (nrow(top_caf_t) > 0) {
-  liana_dotplot(
+  p <- liana_dotplot(
     liana_results %>% inner_join(distinct(top_caf_t, ligand.complex, receptor.complex), by = c("ligand.complex", "receptor.complex")),
     source_groups = caf_cells,
     target_groups = t_cells
   ) + ggtitle(paste0("Pooled LIANA: CAF -> T cells (rank <= ", run_params$threshold, ")"))
+
+  # Highlight CXCL/CCL ligands and CXCR/CCR receptors on the y-axis
+  chemokine_interactions <- top_caf_t %>%
+    filter(is_chemokine) %>%
+    mutate(interaction = paste(ligand.complex, receptor.complex, sep = " -> ")) %>%
+    pull(interaction) %>%
+    unique()
+  y_labels <- levels(p$data$interaction)
+  p + theme(axis.text.y = element_text(
+    color = ifelse(y_labels %in% chemokine_interactions, "red", "black"),
+    face = ifelse(y_labels %in% chemokine_interactions, "bold", "plain")
+  ))
 }
 ```
 <!-- R Notebook saved outputs: do not edit

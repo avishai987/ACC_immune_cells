@@ -12,7 +12,7 @@
 <meta name="author" content="Avishai Wizel" />
 
 
-<title>Run LIANA</title>
+<title>Run Pooled LIANA</title>
 
 <script>// Pandoc 2.9 adds attributes on both header and div. We remove the former (to
 // be compatible with the behavior of Pandoc < 2.8).
@@ -2837,148 +2837,102 @@ border-radius: 0px;
 
 
 
-<h1 class="title toc-ignore">Run LIANA</h1>
+<h1 class="title toc-ignore">Run Pooled LIANA</h1>
 <h4 class="author">Avishai Wizel</h4>
-<h4 class="date">2026-05-19 14:21:57.258193</h4>
+<h4 class="date">2026-11-26 15:30:38.405837</h4>
 
 </div>
 
 
 <pre class="r"><code>library(tidyverse)</code></pre>
-<pre><code>## ── Attaching core tidyverse packages ───────────────────────────────────────────────────────── tidyverse 2.0.0 ──
+<pre><code>## ── Attaching core tidyverse packages ──────────────────────────────────────────────────────────────────────────────────────── tidyverse 2.0.0 ──
 ## ✔ dplyr     1.1.4     ✔ readr     2.1.5
 ## ✔ forcats   1.0.0     ✔ stringr   1.5.2
 ## ✔ ggplot2   3.5.2     ✔ tibble    3.3.0
 ## ✔ lubridate 1.9.4     ✔ tidyr     1.3.1
 ## ✔ purrr     1.1.0     
-## ── Conflicts ─────────────────────────────────────────────────────────────────────────── tidyverse_conflicts() ──
-## ✖ tidyr::extract()   masks magrittr::extract()
-## ✖ dplyr::filter()    masks stats::filter()
-## ✖ dplyr::lag()       masks stats::lag()
-## ✖ purrr::set_names() masks magrittr::set_names()
+## ── Conflicts ────────────────────────────────────────────────────────────────────────────────────────────────────────── tidyverse_conflicts() ──
+## ✖ lubridate::%--%()      masks igraph::%--%()
+## ✖ dplyr::as_data_frame() masks tibble::as_data_frame(), igraph::as_data_frame()
+## ✖ purrr::compose()       masks igraph::compose()
+## ✖ tidyr::crossing()      masks igraph::crossing()
+## ✖ tidyr::extract()       masks magrittr::extract()
+## ✖ dplyr::filter()        masks stats::filter()
+## ✖ dplyr::lag()           masks stats::lag()
+## ✖ purrr::set_names()     masks magrittr::set_names()
+## ✖ purrr::simplify()      masks igraph::simplify()
 ## ℹ Use the conflicted package (&lt;http://conflicted.r-lib.org/&gt;) to force all conflicts to become errors</code></pre>
 <pre class="r"><code>library(liana)
-library(nichenetr)</code></pre>
-<pre><code>## Registered S3 method overwritten by &#39;pROC&#39;:
-##   method   from            
-##   plot.roc spatstat.explore</code></pre>
-<pre class="r"><code>library(Seurat)</code></pre>
+library(Seurat)</code></pre>
 <pre><code>## Attaching SeuratObject
 ## &#39;SeuratObject&#39; was built under R 4.3.1 but the current version is
 ## 4.3.3; it is recomended that you reinstall &#39;SeuratObject&#39; as the ABI
 ## for R may have changed</code></pre>
-<pre class="r"><code>library(ggrepel)
-library(cowplot)</code></pre>
-<pre><code>## 
-## Attaching package: &#39;cowplot&#39;
-## 
-## The following object is masked from &#39;package:lubridate&#39;:
-## 
-##     stamp</code></pre>
-<pre class="r"><code>library(readxl)</code></pre>
-<pre class="r"><code>if (interactive()) {
-    setwd(here::here())
-    params &lt;- rmarkdown::yaml_front_matter(rstudioapi::getSourceEditorContext()$path)$params
+<pre class="r"><code>if (Sys.getenv(&quot;POSITRON&quot;) == &quot;1&quot;) {
+  setwd(here::here())
+  params &lt;- rmarkdown::yaml_front_matter(rstudioapi::getSourceEditorContext()$path)$params
 }</code></pre>
-<pre class="r"><code>source(&quot;./pipe.R&quot;)
-input = pipeline$run_liana$input
-output = pipeline$run_liana$output</code></pre>
-<pre class="r"><code>acc_cancer_cells = readRDS(input$cancer)
-acc_caf_cells =  readRDS(input$caf)
-t_cells_labled =  readRDS(input$t_cells_labled)
-immune_with_cell_types = readRDS(input$immune_with_cell_types)</code></pre>
-<div id="add-caf-signatures" class="section level1" number="1">
-<h1><span class="header-section-number">1</span> Add CAF signatures</h1>
-<pre class="r"><code>caf_signatures = read_excel(path = input$caf_signatures,sheet = 3,skip = 1) 
-caf_signatures = lapply(caf_signatures, na.omit)
-names(caf_signatures) = names(caf_signatures) %&gt;% gsub(pattern = &quot;-&quot;,replacement = &quot;.&quot;)
+<pre class="r"><code>source(&quot;./pipe.R&quot;)</code></pre>
+<pre><code>## קובץ pipeline_interactive.html נוצר בהצלחה!</code></pre>
+<pre class="r"><code>input &lt;- pipeline$run_liana$input
+output &lt;- pipeline$run_liana$output
+run_params &lt;- modifyList(params, pipeline$run_liana$params)
+print(run_params)</code></pre>
+<pre><code>## $data_out_dir
+## [1] &quot;Reports/ccc_analysis/run_LIANA/&quot;
+## 
+## $split_naive
+## [1] TRUE
+## 
+## $debug
+## [1] FALSE</code></pre>
+<div id="load-harmonized-primary-tme-object" class="section level1" number="1">
+<h1><span class="header-section-number">1</span> Load harmonized primary
+TME object</h1>
+<pre class="r"><code>acc_cancer_immune_caf &lt;- readRDS(input$combined_tme_pri)
 
-#calculate CAF scores mean expression of signature genes
-for (signature_name in names(caf_signatures)) {
-  signature_genes = caf_signatures[[signature_name]]
-  signature_genes = signature_genes[signature_genes %in% rownames(acc_caf_cells)]
-  caf_score = acc_caf_cells@assays$RNA@data[signature_genes,] %&gt;% colMeans()
-  acc_caf_cells = AddMetaData(object =acc_caf_cells,metadata = caf_score,col.name = signature_name)
-}
-
-data = FetchData(acc_caf_cells,vars = names(caf_signatures))
-
-#get max signature per cell
-data$Max_signature &lt;- apply(
-  data, 
-  MARGIN = 1, 
-  FUN = function(x) {
-    max_index &lt;- which.max(x)
-    return(names(x)[max_index]) 
-  }
-)
-#add to metadata
-acc_caf_cells = AddMetaData(object =acc_caf_cells,metadata = data[,&quot;Max_signature&quot;,drop=F],col.name = &quot;cell_identity&quot;)</code></pre>
-<pre class="r"><code># add T cell labels to immune and update immune type for T cells
-immune_with_cell_types = AddMetaData(object = immune_with_cell_types,
-                                     metadata =t_cells_labled$t_cell_label,col.name = &quot;t_cell_label&quot;)
-
-immune_with_cell_types@meta.data = immune_with_cell_types@meta.data %&gt;%
-  mutate(immune_type =
-           case_when(
-             immune_type %in% c(&quot;Naive CD4+ T&quot;, &quot;Effector CD8+ T&quot;, &quot;CD8+ NKT-like&quot;) ~ t_cell_label,
-             TRUE ~ immune_type
-           )
-  )
-  
-
-
-#remove unclear lum-myo cells
-acc_cancer_cells_no_mid = subset(acc_cancer_cells,subset = cell_identity != &quot;mid&quot;)
-
-
-# merge cancer, immune and CAF
-common_genes = rownames(acc_cancer_cells_no_mid) %&gt;% intersect (rownames(immune_with_cell_types)) %&gt;% intersect(rownames(acc_caf_cells))
-acc_cancer_and_cd45 = merge(acc_cancer_cells_no_mid[common_genes,],immune_with_cell_types[common_genes,])
-overlapping_cells = colnames(acc_cancer_cells_no_mid) %&gt;% intersect(colnames(acc_caf_cells)) 
-acc_cancer_immune_caf = merge(acc_cancer_and_cd45[common_genes,],acc_caf_cells[common_genes,] )
-
-acc_cancer_immune_caf  = subset(acc_cancer_immune_caf,subset = tissue == &quot;pri&quot;) # subset only primary tumors, metastatic tumors have different microenvironment and we want to avoid that confounding factor.</code></pre>
-<pre class="r"><code>metadata = FetchData(acc_cancer_immune_caf,vars = c(&quot;tissue&quot;,&quot;cell_identity&quot;,&quot;immune_type&quot;,&quot;t_cell_label&quot;))
-
-metadata  = metadata %&gt;%  mutate(cell_type =
-                                   if_else(
-                                     condition = cell_identity == &quot;immune&quot;,
-                                     true = immune_type,
-                                     false = cell_identity))
-
-
-acc_cancer_immune_caf = AddMetaData(object = acc_cancer_immune_caf,metadata = metadata[,&quot;cell_type&quot;,drop=F],col.name = &quot;cell_type&quot;)
-Idents(acc_cancer_immune_caf) &lt;- acc_cancer_immune_caf@meta.data$cell_type</code></pre>
-</div>
-<div id="run-liana" class="section level1" number="2">
-<h1><span class="header-section-number">2</span> Run LIANA</h1>
-<pre class="r"><code>if (params$debug) {
-  print(&quot;Running in debug mode, using only 3 cell types and 50 genes for LIANA&quot;)
-  test_data = merge(
-  subset(acc_cancer_immune_caf, subset = cell_type == &quot;Luminal&quot;)[, 1:50],
-  c(subset(acc_cancer_immune_caf, subset = cell_type == &quot;Myo&quot;)[, 1:50],
-  subset(acc_cancer_immune_caf, subset = cell_type == &quot;CD8_CM&quot;)[, 1:50]),
-  add.cell.ids = c(&quot;Luminal&quot;, &quot;Myo&quot;, &quot;CD8_CM&quot;)
-  )
-  data = test_data
+# Use cell_type_grouped when split_naive = TRUE, or collapse CD4/CD8 into CD4_T / CD8_T
+if (isTRUE(run_params$split_naive)) {
+  acc_cancer_immune_caf$cell_type &lt;- acc_cancer_immune_caf$cell_type_grouped
 } else {
-  data = acc_cancer_immune_caf
-  data = subset(data, subset = cell_type %in% c(&quot;Luminal&quot;, &quot;Myo&quot;, &quot;CD8_CM&quot;,
-                                                &quot;gdT&quot;, &quot;CD8_Naive&quot;, &quot;CD4_EM&quot;, 
-                                                &quot;CD4_CM&quot;, &quot;CD4_Naive&quot;, 
-                                                &quot;CD8_TEMRA&quot;, &quot;MAIT&quot;, 
-                                                &quot;CD8_EM&quot;,&quot;Treg&quot;,&quot;Myeloid Dendritic&quot;, &quot;Macrophages&quot;, &quot;Basophils&quot;,         &quot;Neutrophils&quot; ))
+  acc_cancer_immune_caf$cell_type &lt;- case_match(
+    acc_cancer_immune_caf$cell_type_fine,
+    c(&quot;CD4_EM&quot;, &quot;CD4_CM&quot;, &quot;CD4_Naive&quot;) ~ &quot;CD4_T&quot;,
+    c(&quot;CD8_CM&quot;, &quot;CD8_Naive&quot;, &quot;CD8_TEMRA&quot;, &quot;CD8_EM&quot;) ~ &quot;CD8_T&quot;,
+    .default = as.character(acc_cancer_immune_caf$cell_type_fine)
+  )
+}
+Idents(acc_cancer_immune_caf) &lt;- &quot;cell_type&quot;
+table(Idents(acc_cancer_immune_caf))</code></pre>
+<pre><code>## 
+##           Luminal               Myo              Treg       Macrophages 
+##               487               632                49               123 
+##         Basophils     CD8_activated               gdT       Neutrophils 
+##                33               175                15                41 
+## Myeloid Dendritic           T_Naive     CD4_activated              MAIT 
+##                41                28               183                11 
+##           Naive B          Plasma B          pan.iCAF         dCAF/pCAF 
+##                 5                12               172               298 
+##        pan.iCAF.2         pan.myCAF 
+##               140               162</code></pre>
+</div>
+<div id="run-pooled-liana-with-liana-defaults" class="section level1" number="2">
+<h1><span class="header-section-number">2</span> Run Pooled LIANA (with
+LIANA defaults)</h1>
+<pre class="r"><code>if (isTRUE(run_params$debug)) {
+  message(&quot;Running in debug mode (subsetting to Luminal, Myo, CD4_activated)&quot;)
+  data &lt;- subset(acc_cancer_immune_caf, subset = cell_type %in% c(&quot;Luminal&quot;, &quot;Myo&quot;, &quot;CD4_activated&quot;))
+} else {
+  data &lt;- acc_cancer_immune_caf
 }
 
-
-
+# Run LIANA on all populations using liana_wrap() default parameters
 liana_results &lt;- liana_wrap(data) %&gt;%
   liana_aggregate()</code></pre>
 <pre><code>## Expression from the `RNA` assay will be used</code></pre>
 <pre><code>## Running LIANA with `colLabels`/`Idents` as labels (matching column in metadata not found).</code></pre>
-<pre><code>## Warning in exec(output, ...): 1695 genes and/or 0 cells were removed as they
-## had no counts!</code></pre>
+<pre><code>## Warning in exec(output, ...): 121 genes and/or 0 cells were removed as they had
+## no counts!</code></pre>
 <pre><code>## Warning: `invoke()` is deprecated as of rlang 0.4.0.
 ## Please use `exec()` or `inject()` instead.
 ## This warning is displayed once every 8 hours.</code></pre>
@@ -2999,7 +2953,235 @@ liana_results &lt;- liana_wrap(data) %&gt;%
 <pre><code>## Now aggregating sca</code></pre>
 <pre><code>## Now aggregating cellphonedb</code></pre>
 <pre><code>## Aggregating Ranks</code></pre>
-<pre class="r"><code>saveRDS(object = liana_results,file =  paste0(params$data_out_dir, &quot;liana_result.RDS&quot;))</code></pre>
+<pre class="r"><code>head(liana_results)</code></pre>
+<div data-pagedtable="false">
+<script data-pagedtable-source type="application/json">
+{"columns":[{"label":["source"],"name":[1],"type":["chr"],"align":["left"]},{"label":["target"],"name":[2],"type":["chr"],"align":["left"]},{"label":["ligand.complex"],"name":[3],"type":["chr"],"align":["left"]},{"label":["receptor.complex"],"name":[4],"type":["chr"],"align":["left"]},{"label":["aggregate_rank"],"name":[5],"type":["dbl"],"align":["right"]},{"label":["mean_rank"],"name":[6],"type":["dbl"],"align":["right"]},{"label":["natmi.edge_specificity"],"name":[7],"type":["dbl"],"align":["right"]},{"label":["natmi.rank"],"name":[8],"type":["dbl"],"align":["right"]},{"label":["connectome.weight_sc"],"name":[9],"type":["dbl"],"align":["right"]},{"label":["connectome.rank"],"name":[10],"type":["dbl"],"align":["right"]},{"label":["logfc.logfc_comb"],"name":[11],"type":["dbl"],"align":["right"]},{"label":["logfc.rank"],"name":[12],"type":["dbl"],"align":["right"]},{"label":["sca.LRscore"],"name":[13],"type":["dbl"],"align":["right"]},{"label":["sca.rank"],"name":[14],"type":["dbl"],"align":["right"]},{"label":["cellphonedb.pvalue"],"name":[15],"type":["dbl"],"align":["right"]},{"label":["cellphonedb.rank"],"name":[16],"type":["dbl"],"align":["right"]}],"data":[{"1":"Neutrophils","2":"Neutrophils","3":"CXCL8","4":"CXCR1","5":"2.488814e-12","6":"4511.2","7":"0.4242276","8":"25","9":"5.642938","10":"54","11":"9.965898","12":"10","13":"0.9566107","14":"22","15":"0","16":"22445"},{"1":"Neutrophils","2":"Neutrophils","3":"CXCL8","4":"CXCR2","5":"2.678333e-12","6":"4512.2","7":"0.3672270","8":"42","9":"5.600237","10":"55","11":"10.022466","12":"9","13":"0.9578639","14":"10","15":"0","16":"22445"},{"1":"Neutrophils","2":"Naive B","3":"CXCL8","4":"CD79A","5":"1.292886e-10","6":"4536.4","7":"0.2341829","8":"145","9":"7.502504","10":"7","11":"8.351497","12":"35","13":"0.9545001","14":"50","15":"0","16":"22445"},{"1":"Naive B","2":"Plasma B","3":"CD70","4":"TNFRSF17","5":"1.544414e-10","6":"6868.4","7":"0.5036288","8":"14","9":"8.321842","10":"2","11":"10.346965","12":"4","13":"0.9091549","14":"11877","15":"0","16":"22445"},{"1":"Macrophages","2":"Plasma B","3":"TNFSF13","4":"TNFRSF17","5":"1.676291e-09","6":"5874.4","7":"0.4106736","8":"31","9":"7.993156","10":"3","11":"10.235533","12":"6","13":"0.9232397","14":"6887","15":"0","16":"22445"},{"1":"Macrophages","2":"Neutrophils","3":"CXCL8","4":"CXCR2","5":"1.770190e-09","6":"4595.8","7":"0.2509806","8":"118","9":"4.924366","10":"66","11":"7.299718","12":"71","13":"0.9494778","14":"279","15":"0","16":"22445"}],"options":{"columns":{"min":{},"max":[10]},"rows":{"min":[10],"max":[10]},"pages":{}}}
+  </script>
+</div>
+</div>
+<div id="save-output" class="section level1" number="3">
+<h1><span class="header-section-number">3</span> Save output</h1>
+<pre class="r"><code>out_file &lt;- ifelse(interactive(), file.path(run_params$data_out_dir, basename(output$liana_result)), output$liana_result)
+dir.create(dirname(out_file), recursive = TRUE, showWarnings = FALSE)
+saveRDS(object = liana_results, file = out_file)</code></pre>
+</div>
+<div id="session-info" class="section level1" number="4">
+<h1><span class="header-section-number">4</span> Session Info</h1>
+<pre class="r"><code>devtools::session_info()</code></pre>
+<pre><code>## ─ Session info ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+##  setting  value
+##  version  R version 4.3.3 (2024-02-29)
+##  os       CS HUJI Debian GNU/Linux 13 (trixie) 5787
+##  system   x86_64, linux-gnu
+##  ui       X11
+##  language en_US:en_GB:en
+##  collate  en_IL.UTF-8
+##  ctype    en_IL.UTF-8
+##  tz       Asia/Jerusalem
+##  date     2026-11-26
+##  pandoc   2.19.2 @ /sci/labs/yotamd/lab_share/avishai.wizel/python_envs/miniconda/envs/ACC_CD45/bin/ (via rmarkdown)
+##  quarto   NA
+## 
+## ─ Packages ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+##  package              * version    date (UTC) lib source
+##  abind                  1.4-5      2016-07-21 [1] CRAN (R 4.3.3)
+##  backports              1.5.0      2024-05-23 [1] CRAN (R 4.3.3)
+##  basilisk               1.23.0     2026-02-23 [1] Github (LTLA/basilisk@b653397)
+##  beachmat               2.18.0     2023-10-24 [1] Bioconductor
+##  beeswarm               0.4.0      2021-06-01 [1] CRAN (R 4.3.3)
+##  Biobase                2.62.0     2023-10-24 [1] Bioconductor
+##  BiocGenerics           0.48.1     2023-11-01 [1] Bioconductor
+##  BiocNeighbors          1.20.0     2023-10-24 [1] Bioconductor
+##  BiocParallel           1.36.0     2023-10-24 [1] Bioconductor
+##  BiocSingular           1.18.0     2023-10-24 [1] Bioconductor
+##  bitops                 1.0-9      2024-10-03 [1] CRAN (R 4.3.3)
+##  bluster                1.12.0     2023-10-24 [1] Bioconductor
+##  bslib                  0.9.0      2025-01-30 [1] CRAN (R 4.3.3)
+##  cachem                 1.1.0      2024-05-16 [1] CRAN (R 4.3.3)
+##  cellranger             1.1.0      2016-07-27 [1] CRAN (R 4.3.3)
+##  checkmate              2.3.3      2025-08-18 [1] CRAN (R 4.3.3)
+##  circlize               0.4.16     2024-02-20 [1] CRAN (R 4.3.3)
+##  cli                    3.6.5      2025-04-23 [1] CRAN (R 4.3.3)
+##  clue                   0.3-66     2024-11-13 [1] CRAN (R 4.3.3)
+##  cluster                2.1.8.1    2025-03-12 [1] CRAN (R 4.3.3)
+##  codetools              0.2-20     2024-03-31 [1] CRAN (R 4.3.3)
+##  colorspace             2.1-1      2024-07-26 [1] CRAN (R 4.3.3)
+##  ComplexHeatmap         2.18.0     2023-10-24 [1] Bioconductor
+##  cowplot                1.2.0      2025-07-07 [1] CRAN (R 4.3.3)
+##  crayon                 1.5.3      2024-06-20 [1] CRAN (R 4.3.3)
+##  curl                   7.0.0      2025-08-19 [1] CRAN (R 4.3.2)
+##  data.table             1.17.8     2025-07-10 [1] CRAN (R 4.3.3)
+##  DelayedArray           0.28.0     2023-10-24 [1] Bioconductor
+##  DelayedMatrixStats     1.24.0     2023-10-24 [1] Bioconductor
+##  deldir                 2.0-4      2024-02-28 [1] CRAN (R 4.3.3)
+##  devtools             * 2.4.5      2022-10-11 [1] CRAN (R 4.3.3)
+##  dichromat              2.0-0.1    2022-05-02 [1] CRAN (R 4.3.3)
+##  digest                 0.6.37     2024-08-19 [1] CRAN (R 4.3.3)
+##  dir.expiry             1.8.0      2023-04-25 [1] Bioconductor
+##  doParallel             1.0.17     2022-02-07 [1] CRAN (R 4.3.3)
+##  dplyr                * 1.1.4      2023-11-17 [1] CRAN (R 4.3.3)
+##  dqrng                  0.3.2      2023-11-29 [1] CRAN (R 4.3.3)
+##  edgeR                  4.0.16     2024-02-18 [1] Bioconductor 3.18 (R 4.3.3)
+##  ellipsis               0.3.2      2021-04-29 [1] CRAN (R 4.3.3)
+##  evaluate               1.0.5      2025-08-27 [1] CRAN (R 4.3.3)
+##  farver                 2.1.2      2024-05-13 [1] CRAN (R 4.3.3)
+##  fastmap                1.2.0      2024-05-15 [1] CRAN (R 4.3.3)
+##  filelock               1.0.3      2023-12-11 [1] CRAN (R 4.3.3)
+##  fitdistrplus           1.2-4      2025-07-03 [1] CRAN (R 4.3.3)
+##  forcats              * 1.0.0      2023-01-29 [1] CRAN (R 4.3.3)
+##  foreach                1.5.2      2022-02-02 [1] CRAN (R 4.3.3)
+##  fs                   * 1.6.6      2025-04-12 [1] CRAN (R 4.3.3)
+##  future                 1.67.0     2025-07-29 [1] CRAN (R 4.3.3)
+##  future.apply           1.20.0     2025-06-06 [1] CRAN (R 4.3.3)
+##  generics               0.1.4      2025-05-09 [1] CRAN (R 4.3.3)
+##  GenomeInfoDb           1.38.1     2023-11-08 [1] Bioconductor
+##  GenomeInfoDbData       1.2.11     2025-09-30 [1] Bioconductor
+##  GenomicRanges          1.54.1     2023-10-29 [1] Bioconductor
+##  GetoptLong             1.0.5      2020-12-15 [1] CRAN (R 4.3.3)
+##  ggbeeswarm             0.7.2      2023-04-29 [1] CRAN (R 4.3.3)
+##  ggplot2              * 3.5.2      2025-04-09 [1] CRAN (R 4.3.3)
+##  ggrepel                0.9.6      2024-09-07 [1] CRAN (R 4.3.3)
+##  ggridges               0.5.7      2025-08-27 [1] CRAN (R 4.3.3)
+##  GlobalOptions          0.1.2      2020-06-10 [1] CRAN (R 4.3.3)
+##  globals                0.18.0     2025-05-08 [1] CRAN (R 4.3.3)
+##  glue                   1.8.0      2024-09-30 [1] CRAN (R 4.3.3)
+##  goftest                1.2-3      2021-10-07 [1] CRAN (R 4.3.3)
+##  gridExtra              2.3        2017-09-09 [1] CRAN (R 4.3.3)
+##  gtable                 0.3.6      2024-10-25 [1] CRAN (R 4.3.3)
+##  hms                    1.1.3      2023-03-21 [1] CRAN (R 4.3.3)
+##  htmltools              0.5.8.1    2024-04-04 [1] CRAN (R 4.3.3)
+##  htmlwidgets            1.6.4      2023-12-06 [1] CRAN (R 4.3.3)
+##  httpuv                 1.6.16     2025-04-16 [1] CRAN (R 4.3.3)
+##  httr                   1.4.7      2023-08-15 [1] CRAN (R 4.3.3)
+##  ica                    1.0-3      2022-07-08 [1] CRAN (R 4.3.3)
+##  igraph               * 2.1.4      2025-01-23 [1] CRAN (R 4.3.3)
+##  IRanges                2.36.0     2023-10-24 [1] Bioconductor
+##  irlba                  2.3.5.1    2022-10-03 [1] CRAN (R 4.3.0)
+##  iterators              1.0.14     2022-02-05 [1] CRAN (R 4.3.3)
+##  jquerylib              0.1.4      2021-04-26 [1] CRAN (R 4.3.3)
+##  jsonlite               2.0.0      2025-03-27 [1] CRAN (R 4.3.3)
+##  KernSmooth             2.23-26    2025-01-01 [1] CRAN (R 4.3.3)
+##  knitr                  1.50       2025-03-16 [1] CRAN (R 4.3.3)
+##  later                  1.4.4      2025-08-27 [1] CRAN (R 4.3.3)
+##  lattice                0.22-7     2025-04-02 [1] CRAN (R 4.3.3)
+##  lazyeval               0.2.2      2019-03-15 [1] CRAN (R 4.3.3)
+##  leiden                 0.4.3.1    2023-11-17 [1] CRAN (R 4.3.3)
+##  liana                * 0.1.14     2026-02-23 [1] Github (saezlab/liana@6cab46c)
+##  lifecycle              1.0.4      2023-11-07 [1] CRAN (R 4.3.3)
+##  limma                  3.58.1     2023-10-31 [1] Bioconductor
+##  listenv                0.9.1      2024-01-29 [1] CRAN (R 4.3.3)
+##  lmtest                 0.9-40     2022-03-21 [1] CRAN (R 4.3.3)
+##  locfit                 1.5-9.12   2025-03-05 [1] CRAN (R 4.3.3)
+##  logger                 0.4.0      2024-10-22 [1] CRAN (R 4.3.3)
+##  lubridate            * 1.9.4      2024-12-08 [1] CRAN (R 4.3.3)
+##  magrittr             * 2.0.3      2022-03-30 [1] CRAN (R 4.3.3)
+##  MakefileR            * 1.0        2016-01-08 [1] RSPM (R 4.1.0)
+##  MASS                   7.3-60.0.1 2024-01-13 [1] CRAN (R 4.3.3)
+##  Matrix                 1.6-1.1    2023-09-18 [1] CRAN (R 4.3.1)
+##  MatrixGenerics         1.14.0     2023-10-24 [1] Bioconductor
+##  matrixStats            1.5.0      2025-01-07 [1] CRAN (R 4.3.3)
+##  memoise                2.0.1      2021-11-26 [1] CRAN (R 4.3.3)
+##  metapod                1.10.0     2023-10-24 [1] Bioconductor
+##  mime                   0.13       2025-03-17 [1] CRAN (R 4.3.3)
+##  miniUI                 0.1.2      2025-04-17 [1] CRAN (R 4.3.3)
+##  nlme                   3.1-168    2025-03-31 [1] CRAN (R 4.3.3)
+##  OmnipathR              3.10.1     2023-10-25 [1] Bioconductor
+##  parallelly             1.45.1     2025-07-24 [1] CRAN (R 4.3.3)
+##  patchwork              1.3.2      2025-08-25 [1] CRAN (R 4.3.3)
+##  pbapply                1.7-4      2025-07-20 [1] CRAN (R 4.3.3)
+##  pillar                 1.11.0     2025-07-04 [1] CRAN (R 4.3.3)
+##  pkgbuild               1.4.8      2025-05-26 [1] CRAN (R 4.3.3)
+##  pkgconfig              2.0.3      2019-09-22 [1] CRAN (R 4.3.3)
+##  pkgload                1.4.0      2024-06-28 [1] CRAN (R 4.3.3)
+##  plotly                 4.11.0     2025-06-19 [1] CRAN (R 4.3.3)
+##  plyr                   1.8.9      2023-10-02 [1] CRAN (R 4.3.3)
+##  png                    0.1-8      2022-11-29 [1] CRAN (R 4.3.3)
+##  polyclip               1.10-7     2024-07-23 [1] CRAN (R 4.3.3)
+##  prettyunits            1.2.0      2023-09-24 [1] CRAN (R 4.3.3)
+##  profvis                0.4.0      2024-09-20 [1] CRAN (R 4.3.3)
+##  progress               1.2.3      2023-12-06 [1] CRAN (R 4.3.3)
+##  progressr              0.15.1     2024-11-22 [1] CRAN (R 4.3.3)
+##  promises               1.3.3      2025-05-29 [1] CRAN (R 4.3.3)
+##  purrr                * 1.1.0      2025-07-10 [1] CRAN (R 4.3.3)
+##  R6                     2.6.1      2025-02-15 [1] CRAN (R 4.3.3)
+##  RANN                   2.6.2      2024-08-25 [1] CRAN (R 4.3.3)
+##  rappdirs               0.3.3      2021-01-31 [1] CRAN (R 4.3.3)
+##  RColorBrewer           1.1-3      2022-04-03 [1] CRAN (R 4.3.3)
+##  Rcpp                   1.1.0      2025-07-02 [1] CRAN (R 4.3.3)
+##  RcppAnnoy              0.0.22     2024-01-23 [1] CRAN (R 4.3.3)
+##  RCurl                  1.98-1.17  2025-03-22 [1] CRAN (R 4.3.3)
+##  readr                * 2.1.5      2024-01-10 [1] CRAN (R 4.3.3)
+##  readxl                 1.4.5      2025-03-07 [1] CRAN (R 4.3.3)
+##  remotes                2.5.0      2024-03-17 [1] CRAN (R 4.3.3)
+##  reshape2               1.4.4      2020-04-09 [1] CRAN (R 4.3.3)
+##  reticulate             1.43.0     2025-07-21 [1] CRAN (R 4.3.3)
+##  rjson                  0.2.23     2024-09-16 [1] CRAN (R 4.3.3)
+##  rlang                  1.1.6      2025-04-11 [1] CRAN (R 4.3.3)
+##  rmarkdown            * 2.29       2024-11-04 [1] CRAN (R 4.3.3)
+##  ROCR                   1.0-11     2020-05-02 [1] CRAN (R 4.3.3)
+##  rsvd                   1.0.5      2021-04-16 [1] CRAN (R 4.3.0)
+##  Rtsne                  0.17       2023-12-07 [1] CRAN (R 4.3.3)
+##  rvest                  1.0.5      2025-08-29 [1] CRAN (R 4.3.3)
+##  S4Arrays               1.2.0      2023-10-24 [1] Bioconductor
+##  S4Vectors              0.40.2     2023-11-23 [1] Bioconductor 3.18 (R 4.3.3)
+##  sass                   0.4.10     2025-04-11 [1] CRAN (R 4.3.3)
+##  ScaledMatrix           1.10.0     2023-10-24 [1] Bioconductor
+##  scales                 1.4.0      2025-04-24 [1] CRAN (R 4.3.3)
+##  scater                 1.30.1     2023-11-16 [1] Bioconductor
+##  scattermore            1.2        2023-06-12 [1] CRAN (R 4.3.3)
+##  scran                  1.30.0     2023-10-24 [1] Bioconductor
+##  sctransform            0.4.2      2025-04-30 [1] CRAN (R 4.3.3)
+##  scuttle                1.12.0     2023-10-24 [1] Bioconductor
+##  sessioninfo            1.2.3      2025-02-05 [1] CRAN (R 4.3.3)
+##  Seurat               * 4.4.0      2023-09-28 [1] CRAN (R 4.3.1)
+##  SeuratObject         * 4.1.4      2023-09-26 [1] CRAN (R 4.3.1)
+##  shape                  1.4.6.1    2024-02-23 [1] CRAN (R 4.3.3)
+##  shiny                  1.11.1     2025-07-03 [1] CRAN (R 4.3.3)
+##  SingleCellExperiment   1.24.0     2023-10-24 [1] Bioconductor
+##  sp                     2.2-0      2025-02-01 [1] CRAN (R 4.3.3)
+##  SparseArray            1.2.2      2023-11-07 [1] Bioconductor
+##  sparseMatrixStats      1.14.0     2023-10-24 [1] Bioconductor
+##  spatstat.data          3.1-8      2025-08-18 [1] CRAN (R 4.3.3)
+##  spatstat.explore       3.5-2      2025-07-22 [1] CRAN (R 4.3.3)
+##  spatstat.geom          3.5-0      2025-07-20 [1] CRAN (R 4.3.3)
+##  spatstat.random        3.4-1      2025-05-20 [1] CRAN (R 4.3.3)
+##  spatstat.sparse        3.1-0      2024-06-21 [1] CRAN (R 4.3.3)
+##  spatstat.univar        3.1-4      2025-07-13 [1] CRAN (R 4.3.3)
+##  spatstat.utils         3.1-5      2025-07-17 [1] CRAN (R 4.3.3)
+##  statmod                1.5.0      2023-01-06 [1] CRAN (R 4.3.3)
+##  stringi              * 1.8.7      2025-03-27 [1] CRAN (R 4.3.3)
+##  stringr              * 1.5.2      2025-09-08 [1] CRAN (R 4.3.3)
+##  SummarizedExperiment   1.32.0     2023-10-24 [1] Bioconductor
+##  survival               3.8-3      2024-12-17 [1] CRAN (R 4.3.3)
+##  tensor                 1.5.1      2025-06-17 [1] CRAN (R 4.3.3)
+##  tibble               * 3.3.0      2025-06-08 [1] CRAN (R 4.3.3)
+##  tidyr                * 1.3.1      2024-01-24 [1] CRAN (R 4.3.3)
+##  tidyselect             1.2.1      2024-03-11 [1] CRAN (R 4.3.3)
+##  tidyverse            * 2.0.0      2023-02-22 [1] CRAN (R 4.3.3)
+##  timechange             0.3.0      2024-01-18 [1] CRAN (R 4.3.3)
+##  tzdb                   0.5.0      2025-03-15 [1] CRAN (R 4.3.3)
+##  urlchecker             1.0.1      2021-11-30 [1] CRAN (R 4.3.3)
+##  usethis              * 3.2.1      2025-09-06 [1] CRAN (R 4.3.3)
+##  uwot                   0.2.3      2025-02-24 [1] CRAN (R 4.3.3)
+##  vctrs                  0.6.5      2023-12-01 [1] CRAN (R 4.3.3)
+##  vipor                  0.4.7      2023-12-18 [1] CRAN (R 4.3.3)
+##  viridis                0.6.5      2024-01-29 [1] CRAN (R 4.3.3)
+##  viridisLite            0.4.2      2023-05-02 [1] CRAN (R 4.3.3)
+##  visNetwork           * 2.1.4      2025-09-04 [1] CRAN (R 4.3.3)
+##  withr                  3.0.2      2024-10-28 [1] CRAN (R 4.3.3)
+##  xfun                   0.53       2025-08-19 [1] CRAN (R 4.3.3)
+##  xml2                   1.4.0      2025-08-20 [1] CRAN (R 4.3.3)
+##  xtable                 1.8-4      2019-04-21 [1] CRAN (R 4.3.3)
+##  XVector                0.42.0     2023-10-24 [1] Bioconductor
+##  yaml                   2.3.10     2024-07-26 [1] CRAN (R 4.3.3)
+##  zlibbioc               1.48.0     2023-10-24 [1] Bioconductor
+##  zoo                    1.8-14     2025-04-10 [1] CRAN (R 4.3.3)
+## 
+##  [1] /sci/labs/yotamd/lab_share/avishai.wizel/python_envs/miniconda/envs/ACC_CD45/lib/R/library
+##  * ── Packages attached to the search path.
+## 
+## ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────</code></pre>
 </div>
 
 

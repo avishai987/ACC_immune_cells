@@ -13,7 +13,7 @@ output:
     toc_depth: 2
     df_print: paged
 params: 
-  data_out_dir: "./temp_data/" 
+  data_out_dir: "./temp_data/"
 ---
 ```{r}
 library(stringi)
@@ -26,22 +26,26 @@ library(print.rmd.tabs)
 ```
 
 
+```{r setup}
+if (Sys.getenv("POSITRON") == "1") {
+  setwd(here::here())
+  params <- rmarkdown::yaml_front_matter(rstudioapi::getSourceEditorContext()$path)$params
+}
+```
+
 ```{r}
 source("./pipe.R")
 input = pipeline$TPM_for_signature_matrix$input
 output = pipeline$TPM_for_signature_matrix$output
-script_params = pipeline$TPM_for_signature_matrix$params
-
+run_params = modifyList(params, pipeline$TPM_for_signature_matrix$params)
+print(run_params)
 ```
 
 
 
 
 ```{r}
-acc_cancer_cells = readRDS(input$cancer)
-acc_caf_cells =  readRDS(input$caf)
-t_cells_labled =  readRDS(input$t_cells_labled)
-immune_with_cell_types = readRDS(input$immune_with_cell_types)
+acc_cancer_immune_caf = readRDS(input$combined_acc_immune_caf)
 ```
 
 
@@ -50,63 +54,54 @@ Create TPM matrix with cell type in col names , later upload to cibersort to cre
 use genes that were identified as markers of the existing cell types 
 use cancer cells +CAF + immune + T cells 
 
-
 ```{r}
-# add T cell labels to immune and update immune type for T cells
-immune_with_cell_types = AddMetaData(object = immune_with_cell_types,
-                                     metadata =t_cells_labled$t_cell_label,col.name = "t_cell_label")
-
-immune_with_cell_types@meta.data = immune_with_cell_types@meta.data %>%
-  mutate(immune_type =
-           case_when(
-             immune_type %in% c("Naive CD4+ T", "Effector CD8+ T", "CD8+ NKT-like") ~ t_cell_label,
-             TRUE ~ immune_type
-           )
-  )
-  
-
-
-#remove unclear lum-myo cells
-acc_cancer_cells_no_mid = subset(acc_cancer_cells,subset = cell_identity != "mid")
-
-
-# merge cancer, immune and CAF
-common_genes = rownames(acc_cancer_cells_no_mid) %>% intersect (rownames(immune_with_cell_types)) %>% intersect(rownames(acc_caf_cells))
-acc_cancer_and_cd45 = merge(acc_cancer_cells_no_mid[common_genes,],immune_with_cell_types[common_genes,])
-overlapping_cells = colnames(acc_cancer_cells_no_mid) %>% intersect(colnames(acc_caf_cells)) 
-acc_cancer_immune_caf = merge(acc_cancer_and_cd45[common_genes,],acc_caf_cells[common_genes,] )
-
-```
-
-```{r}
-if (script_params$only_primary){
+cat(sprintf("Before primary filter: %d cells, %d genes\n",
+            ncol(acc_cancer_immune_caf), nrow(acc_cancer_immune_caf)))
+if (run_params$only_primary){
   print("Using only primary tumors for signature creation")
-  acc_cancer_immune_caf  = subset(acc_cancer_immune_caf,subset = tissue == "pri") # subset only primary tumors
+  acc_cancer_immune_caf = subset(acc_cancer_immune_caf, subset = tissue == "pri") # subset only primary tumors
+  cat(sprintf("After primary filter: %d cells, %d genes\n",
+              ncol(acc_cancer_immune_caf), nrow(acc_cancer_immune_caf)))
 }
-```
 
+# Remove "pan." prefix and replace '/' or '.' in subtype names (e.g. dCAF/pCAF -> dCAF_pCAF, pan.iCAF.2 -> iCAF_2) for CIBERSORTx compatibility
+acc_cancer_immune_caf$cell_type <- acc_cancer_immune_caf$cell_type_fine %>%
+  gsub("^pan\\.", "", .) %>%
+  gsub("[/.]", "_", .)
 
-```{r}
-metadata = FetchData(acc_cancer_immune_caf,vars = c("tissue","cell_identity","immune_type","t_cell_label"))
+# Unbiased filter: remove cell types with fewer than min_cells
+cell_counts <- table(acc_cancer_immune_caf$cell_type)
+dropped_types <- names(cell_counts[cell_counts < run_params$min_cells])
+if (length(dropped_types) > 0) {
+  drop_msg <- sprintf(
+    "Dropping cell types with < %d cells: %s",
+    run_params$min_cells,
+    paste(sprintf("%s (n=%d)", dropped_types, as.integer(cell_counts[dropped_types])), collapse = ", ")
+  )
+  warning(drop_msg)
+  cat(drop_msg, "\n")
+  keep_types <- names(cell_counts[cell_counts >= run_params$min_cells])
+  acc_cancer_immune_caf <- subset(acc_cancer_immune_caf, subset = cell_type %in% keep_types)
+}
 
-metadata  = metadata %>%  mutate(cell_type =
-                                   if_else(
-                                     condition = cell_identity == "immune",
-                                     true = immune_type,
-                                     false = cell_identity))
-
-
-acc_cancer_immune_caf = AddMetaData(object = acc_cancer_immune_caf,metadata = metadata[,"cell_type",drop=F],col.name = "cell_type")
-Idents(acc_cancer_immune_caf) <- acc_cancer_immune_caf@meta.data$cell_type
-
+Idents(acc_cancer_immune_caf) <- acc_cancer_immune_caf$cell_type
+cat(sprintf("Total cells after min_cells (%d) filter: %d cells, %d genes\n",
+            run_params$min_cells, ncol(acc_cancer_immune_caf), nrow(acc_cancer_immune_caf)))
+print(table(acc_cancer_immune_caf$cell_type))
+print(as.data.frame.matrix(table(acc_cancer_immune_caf$patient.ident, acc_cancer_immune_caf$cell_type)))
 ```
 
 
 ## Setvar genes
 ```{r}
-cat("use top", script_params[["top_var_genes"]], "variable genes for signature creation")
-acc_cancer_immune_caf = acc_cancer_immune_caf %>% FindVariableFeatures(nfeatures = script_params[["top_var_genes"]],selection.method = "vst")
-var_genes = VariableFeatures(acc_cancer_immune_caf)
+if (isTRUE(run_params$use_var_genes)) {
+  cat("use top", run_params[["top_var_genes"]], "variable genes for signature creation\n")
+  acc_cancer_immune_caf = acc_cancer_immune_caf %>% FindVariableFeatures(nfeatures = run_params[["top_var_genes"]], selection.method = "vst")
+  var_genes = VariableFeatures(acc_cancer_immune_caf)
+} else {
+  cat("Using only marker genes (skipping variable genes)\n")
+  var_genes = character(0)
+}
 ```
 
 ```{r}
@@ -115,6 +110,10 @@ myo_genes = c("TP63","TP73","CAV1","CDH3","KRT5","KRT14","ACTA2","TAGLN","MYLK",
 lum_genes = c("KIT","EHF","ELF5","KRT7","CLDN3","CLDN4","CD24","LGALS3","LCN2","SLPI")
 CAF_genes = c("COL3A1","COL1A2")
 
+# CAF subtype signature genes from NIHMS1678398-supplement-2.xlsx (sheet 3)
+caf_signatures = readxl::read_excel(path = input$caf_signatures, sheet = 3, skip = 1)
+caf_subtype_genes = unlist(caf_signatures) %>% na.omit() %>% unique()
+cat("CAF subtype signature genes loaded:", length(caf_subtype_genes), "\n")
 ```
 
 ```{r}
@@ -126,9 +125,22 @@ starCAT_top_genes = readxl::read_excel(,path = "./input_data/starCAT/starCAT_PMC
 names(starCAT_top_genes) = gsub(x = names(starCAT_top_genes) ,pattern = "-",replacement = "_") #set valin names
 names(starCAT_top_genes) = gsub(x = names(starCAT_top_genes) ,pattern = "/",replacement = ".") #set valin names
 
+if (!isTRUE(run_params$use_var_genes)) {
+  starCAT_top_genes = starCAT_top_genes[, colnames(starCAT_top_genes) %in% unique(acc_cancer_immune_caf$cell_type), drop = FALSE]
+  cat("starCAT markers matched cell types:", paste(colnames(starCAT_top_genes), collapse = ", "), "\n")
+
+  library(HGNChelper)
+  source("https://raw.githubusercontent.com/IanevskiAleksandr/sc-type/master/R/gene_sets_prepare.R")
+  gs_list = gene_sets_prepare("https://raw.githubusercontent.com/IanevskiAleksandr/sc-type/master/ScTypeDB_full.xlsx", "Immune system")
+  sctype_list = gs_list$gs_positive[names(gs_list$gs_positive) %in% unique(acc_cancer_immune_caf$cell_type)]
+  cat("scType markers matched cell types:", paste(names(sctype_list), collapse = ", "), "\n")
+  sctype_genes = unlist(sctype_list)
+} else {
+  sctype_genes = character(0)
+}
 
 # combine all unique geness
-genes_for_signature = c(var_genes,myo_genes,lum_genes,CAF_genes,unlist(starCAT_top_genes)) %>% unique()
+genes_for_signature = c(var_genes, myo_genes, lum_genes, CAF_genes, caf_subtype_genes, unlist(starCAT_top_genes), sctype_genes) %>% unique()
 
 genes_for_signature = genes_for_signature[genes_for_signature %in% rownames(acc_cancer_immune_caf)]
 ```
@@ -154,9 +166,11 @@ colnames(tpm_for_signature_matrix)[2:length(colnames(tpm_for_signature_matrix))]
 ```{r}
 tpm_for_signature_matrix[1:10,1:10]
 dim(tpm_for_signature_matrix)
+cat(sprintf("Final TPM signature matrix: %d genes x %d total cells\n",
+            nrow(tpm_for_signature_matrix), ncol(tpm_for_signature_matrix) - 1))
 ```
 
 ```{r}
-fwrite(x = tpm_for_signature_matrix,file = params$data_out_dir %s+% basename(output$tpm_matrix) ,sep = "\t",
+fwrite(x = tpm_for_signature_matrix,file = run_params$data_out_dir %s+% basename(output$tpm_matrix) ,sep = "\t",
        row.names = F, quote = FALSE)
 ```

@@ -316,15 +316,28 @@ dev.off()
 
 # Summarize exact cell counts per patient and core LIANA population (cells x metadata -> patients x cell_types)
 # e.g., ACC15 + gdT = 5 cells (>= min_cells 5, alpha = 1); ACC5 + gdT = 1 cell (< 5, alpha = 0.35)
+
+# Read split_naive parameter from pipe.R to match run_LIANA_per_patient.Rmd grouping
+split_naive <- isTRUE(pipeline$run_liana_per_patient$params$split_naive)
+cat(sprintf("Using split_naive = %s from pipeline$run_liana_per_patient$params\n", split_naive))
+
+# Define T-cell populations according to split_naive
+if (split_naive) {
+  t_cell_types <- c("CD4_activated", "CD8_activated", "T_Naive", "Treg", "gdT")
+} else {
+  t_cell_types <- c("CD4_T", "CD8_T", "Treg", "gdT")
+}
+
+# Define core LIANA populations ordered by compartment (Epithelial -> CAFs -> T cells)
 core_cell_types <- c(
   "Luminal", "Myo",
   "pan.iCAF", "pan.iCAF.2", "pan.myCAF", "dCAF/pCAF",
-  "CD4_activated", "CD8_activated", "T_Naive", "Treg", "gdT"
+  t_cell_types
 )
-t_cell_types <- c("CD4_activated", "CD8_activated", "T_Naive", "Treg", "gdT")
+# Match liana_wrap() default min_cells threshold
 min_cells_liana <- 5
 
-# Fixed colorblind-safe palette from acc-plot-style
+# Fixed colorblind-safe palette from acc-plot-style (covers both split_naive TRUE and FALSE)
 acc_cell_colors <- c(
   "Luminal"       = "#D55E00",
   "Myo"           = "#0072B2",
@@ -335,20 +348,42 @@ acc_cell_colors <- c(
   "CD4_activated" = "#CC79A7",
   "CD8_activated" = "#332288",
   "T_Naive"       = "#88CCEE",
+  "CD4_T"         = "#CC79A7",
+  "CD8_T"         = "#332288",
   "Treg"          = "#AA4499",
   "gdT"           = "#DDCC77"
 )
 
+# Load primary TME Seurat object and extract cell-level metadata
 combined_tme_pri <- readRDS(input$combined_tme_pri)
 meta_pri <- combined_tme_pri@meta.data
 
+# Apply the exact same T-cell grouping from cell_type_fine as run_LIANA_per_patient.Rmd
+if (!split_naive) {
+  meta_pri$cell_type_liana <- dplyr::case_match(
+    as.character(meta_pri$cell_type_fine),
+    c("CD4_EM", "CD4_CM", "CD4_Naive") ~ "CD4_T",
+    c("CD8_CM", "CD8_Naive", "CD8_TEMRA", "CD8_EM") ~ "CD8_T",
+    .default = as.character(meta_pri$cell_type_fine)
+  )
+} else {
+  meta_pri$cell_type_liana <- dplyr::case_match(
+    as.character(meta_pri$cell_type_fine),
+    c("CD4_EM", "CD4_CM") ~ "CD4_activated",
+    c("CD8_CM", "CD8_TEMRA", "CD8_EM") ~ "CD8_activated",
+    c("CD8_Naive", "CD4_Naive") ~ "T_Naive",
+    .default = as.character(meta_pri$cell_type_fine)
+  )
+}
+
 # 1. Identify the 4 CD45+-matched primary patients with T cells (> 0 T cells)
 patients_with_t <- meta_pri %>%
-  dplyr::filter(cell_type_grouped %in% t_cell_types) %>%
-  dplyr::distinct(patient.ident) %>%
-  dplyr::pull(patient.ident) %>%
-  sort()
+  dplyr::filter(cell_type_liana %in% t_cell_types) %>% # keep only T cells
+  dplyr::distinct(patient.ident) %>%                   # get unique patient IDs
+  dplyr::pull(patient.ident) %>%                       # extract character vector
+  sort()                                               # sort deterministically
 
+# Print patient-level attrition before/after filtering to T-cell-containing patients
 cat(sprintf("Patients in combined_tme_pri: %d (%d cells) -> %d with T cells (%s)\n",
             dplyr::n_distinct(meta_pri$patient.ident),
             nrow(meta_pri),
@@ -356,43 +391,45 @@ cat(sprintf("Patients in combined_tme_pri: %d (%d cells) -> %d with T cells (%s)
             paste(patients_with_t, collapse = ", ")))
 stopifnot(length(patients_with_t) == 4)
 
-# 2. Filter to the 4 patients and 11 core LIANA populations, keeping explicit zeros
+# 2. Filter to the 4 patients and core LIANA populations, keeping explicit zeros
 counts_df <- meta_pri %>%
   dplyr::filter(
     patient.ident %in% patients_with_t,
-    cell_type_grouped %in% core_cell_types
-  ) %>%
-  dplyr::count(patient.ident, cell_type_grouped, name = "n_cells") %>%
+    cell_type_liana %in% core_cell_types
+  ) %>%                                                # restrict to 4 patients and core populations
+  dplyr::count(patient.ident, cell_type_liana, name = "n_cells") %>% # count cells per patient x population
   tidyr::complete(
     patient.ident = patients_with_t,
-    cell_type_grouped = core_cell_types,
+    cell_type_liana = core_cell_types,
     fill = list(n_cells = 0L)
-  ) %>%
+  ) %>%                                                # fill missing combinations (e.g., ACC5 Treg) with 0
   dplyr::mutate(
-    patient.ident = factor(patient.ident, levels = c("ACC5", "ACC7", "ACC15", "ACC22")),
-    cell_type_grouped = factor(cell_type_grouped, levels = core_cell_types),
-    passes_min_cells = n_cells >= min_cells_liana
+    patient.ident = factor(patient.ident, levels = c("ACC5", "ACC7", "ACC15", "ACC22")), # fix x-axis patient order
+    cell_type_liana = factor(cell_type_liana, levels = core_cell_types),                 # fix facet compartment order
+    passes_min_cells = n_cells >= min_cells_liana                                        # flag populations passing LIANA min_cells
   )
 
-cat(sprintf("Cells retained across 4 patients & 11 core populations: %d\n", sum(counts_df$n_cells)))
+# Print total retained cell count and verify complete 4 x core_cell_types grid
+cat(sprintf("Cells retained across 4 patients & %d core populations: %d\n",
+            length(core_cell_types), sum(counts_df$n_cells)))
 stopifnot(nrow(counts_df) == length(patients_with_t) * length(core_cell_types))
 
-# Print exact patient x cell_type count table for report verification
-print(tidyr::pivot_wider(counts_df, id_cols = patient.ident, names_from = cell_type_grouped, values_from = n_cells))
+# Print exact patient x cell_type count table for HTML report verification
+print(tidyr::pivot_wider(counts_df, id_cols = patient.ident, names_from = cell_type_liana, values_from = n_cells))
 
 # 3. Faceted barplot with min_cells = 5 threshold and exact count labels
-p_counts <- ggplot(counts_df, aes(x = patient.ident, y = n_cells, fill = cell_type_grouped, alpha = passes_min_cells)) +
-  geom_col(width = 0.72, color = "grey25", linewidth = 0.25) +
-  geom_hline(yintercept = min_cells_liana, linetype = "dashed", color = "firebrick", linewidth = 0.6) +
-  geom_text(aes(label = n_cells), vjust = -0.35, size = 3.6, alpha = 1, fontface = "bold") +
-  facet_wrap(~ cell_type_grouped, scales = "free_y", ncol = 4) +
-  scale_fill_manual(values = acc_cell_colors, guide = "none") +
+p_counts <- ggplot(counts_df, aes(x = patient.ident, y = n_cells, fill = cell_type_liana, alpha = passes_min_cells)) +
+  geom_col(width = 0.72, color = "grey25", linewidth = 0.25) +                           # draw bars colored by cell type
+  geom_hline(yintercept = min_cells_liana, linetype = "dashed", color = "firebrick", linewidth = 0.6) + # mark min_cells = 5
+  geom_text(aes(label = n_cells), vjust = -0.35, size = 3.6, alpha = 1, fontface = "bold") + # print exact counts above bars
+  facet_wrap(~ cell_type_liana, scales = "free_y", ncol = 4) +                           # free y-scale so rare gdT is readable
+  scale_fill_manual(values = acc_cell_colors, guide = "none") +                          # apply fixed acc-plot-style palette
   scale_alpha_manual(
     values = c("TRUE" = 1.0, "FALSE" = 0.35),
     labels = c("TRUE" = ">= 5 cells (LIANA min_cells)", "FALSE" = "< 5 cells (below LIANA min_cells)"),
     name = "LIANA threshold"
-  ) +
-  scale_y_continuous(expand = expansion(mult = c(0, 0.22))) +
+  ) +                                                                                    # dim bars below min_cells = 5
+  scale_y_continuous(expand = expansion(mult = c(0, 0.22))) +                            # add headroom so count labels never clip
   labs(
     title = "Per-Patient Cell Counts Across Core LIANA Populations (n = 4)",
     subtitle = stringr::str_wrap(
@@ -413,8 +450,10 @@ p_counts <- ggplot(counts_df, aes(x = patient.ident, y = n_cells, fill = cell_ty
     legend.position = "bottom"
   )
 
+# Display figure in rendered HTML report
 print(p_counts)
 
+# Save publication-ready SVG to Reports/05_UMAP_clustering/
 svglite::svglite(file.path(params$data_out_dir, "supplementary_cell_counts_4patients.svg"), width = 14, height = 10)
 print(p_counts)
 dev.off()

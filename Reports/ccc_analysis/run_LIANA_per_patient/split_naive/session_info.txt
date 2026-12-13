@@ -8,7 +8,7 @@
  collate  en_IL.UTF-8
  ctype    en_IL.UTF-8
  tz       Asia/Jerusalem
- date     2026-11-29
+ date     2026-12-13
  pandoc   2.19.2 @ /sci/labs/yotamd/lab_share/avishai.wizel/python_envs/miniconda/envs/ACC_CD45/bin/ (via rmarkdown)
  quarto   NA
 
@@ -180,7 +180,7 @@
  rvest                  1.0.5      2025-08-29 [1] CRAN (R 4.3.3)
  S4Arrays               1.2.0      2023-10-24 [1] Bioconductor
  S4Vectors              0.40.2     2023-11-23 [1] Bioconductor 3.18 (R 4.3.3)
- S7                     0.2.1      2025-11-14 [1] CRAN (R 4.3.3)
+ S7                     0.2.0      2024-11-07 [1] CRAN (R 4.3.3)
  sass                   0.4.10     2025-04-11 [1] CRAN (R 4.3.3)
  ScaledMatrix           1.10.0     2023-10-24 [1] Bioconductor
  scales                 1.4.0      2025-04-24 [1] CRAN (R 4.3.3)

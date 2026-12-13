@@ -2839,19 +2839,19 @@ border-radius: 0px;
 
 <h1 class="title toc-ignore">Combine Datasets</h1>
 <h4 class="author">Avishai Wizel</h4>
-<h4 class="date">2026-11-26 14:40:48.838897</h4>
+<h4 class="date">2026-12-13 13:28:24.500966</h4>
 
 </div>
 
 
 <pre class="r"><code>library(tidyverse)</code></pre>
-<pre><code>## ── Attaching core tidyverse packages ──────────────────────────────────────────────────────────────────────────────────────── tidyverse 2.0.0 ──
+<pre><code>## ── Attaching core tidyverse packages ───────────────────────────────────────────────────────────────────── tidyverse 2.0.0 ──
 ## ✔ dplyr     1.1.4     ✔ readr     2.1.5
 ## ✔ forcats   1.0.0     ✔ stringr   1.5.2
 ## ✔ ggplot2   3.5.2     ✔ tibble    3.3.0
 ## ✔ lubridate 1.9.4     ✔ tidyr     1.3.1
 ## ✔ purrr     1.1.0     
-## ── Conflicts ────────────────────────────────────────────────────────────────────────────────────────────────────────── tidyverse_conflicts() ──
+## ── Conflicts ─────────────────────────────────────────────────────────────────────────────────────── tidyverse_conflicts() ──
 ## ✖ lubridate::%--%()      masks igraph::%--%()
 ## ✖ dplyr::as_data_frame() masks tibble::as_data_frame(), igraph::as_data_frame()
 ## ✖ purrr::compose()       masks igraph::compose()
@@ -2885,7 +2885,7 @@ output &lt;- pipeline$combine_datasets$output
 run_params &lt;- modifyList(params, pipeline$combine_datasets$params)
 print(run_params)</code></pre>
 <pre><code>## $debug
-## [1] TRUE
+## [1] FALSE
 ## 
 ## $data_out_dir
 ## [1] &quot;./Reports/ccc_analysis/Combine_datasets/&quot;
@@ -3069,7 +3069,46 @@ for (t in tissues) {
 }</code></pre>
 <pre><code>## 
 ## === combined_tme_pri: 3276 -&gt; 2607 cells after filtering tissue == &#39;pri&#39; (46600 genes) ===</code></pre>
-<pre><code>## Debug mode is TRUE; skipping FindVariableFeatures / ScaleData / RunPCA / RunUMAP for pri</code></pre>
+<pre><code>## Regressing out percent.mt, nCount_RNA</code></pre>
+<pre><code>## Centering and scaling data matrix</code></pre>
+<pre><code>## PC_ 1 
+## Positive:  SPARC, SOX4, MTRNR2L2, BEX3, FSTL1, LAMB1, FBLN2, TM4SF1, FBLN1, S100A16 
+##     TPM2, THBS1, PRELP, CAV1, WDR83OS, CCN1, PDLIM1, THBS2, BGN, COL4A1 
+##     TAGLN, CD24, KRT17, MT2A, PDGFRA, EPCAM, TFAP2C, ERRFI1, SNORA70, MGP 
+## Negative:  PTPRC, CD53, LCP1, FYB1, CORO1A, SRGN, RGS1, ITGB2, LAPTM5, HCLS1 
+##     CD37, CYTIP, TNFAIP3, SAMSN1, CD74, ALOX5AP, SLA, RAC2, LCP2, PREX1 
+##     ARHGAP9, IL10RA, HLA-DRB5, HLA-DRB6, HLA-DPA1, SELPLG, HLA-DRB1, ARHGDIB, CXCR4, TYROBP 
+## PC_ 2 
+## Positive:  DCN, LUM, COL3A1, PCOLCE, COL1A2, COL6A3, COL1A1, PDGFRB, CCDC80, LHFPL6 
+##     C1S, FN1, COL6A2, NNMT, IGFBP7, SERPING1, ISLR, PODN, CTSK, THY1 
+##     SFRP2, COL6A1, SULF1, AEBP1, C1R, IFITM1, EBF1, DIO2, CXCL12, COL12A1 
+## Negative:  CD24, EPCAM, KRT23, TM4SF1, KRT5, EZR, SPINT1, KRT14, KRT17, VTCN1 
+##     ROCR, EHF, KRT18, KRT19, TACSTD2, CLDN4, KRT16, CLDN10, VAMP8, AZGP1 
+##     KRT15, FABP7, PRAME, OBP2B, GRHL1, KRT8P33, RAB25, TSTD1, COL9A1, ART3 
+## PC_ 3 
+## Positive:  CSF1R, MS4A7, MS4A6A, CYBB, AIF1, C1QB, C1QC, MPEG1, FCGR2A, C1QA 
+##     SLCO2B1, VSIG4, CD86, IL1B, OLR1, CSF2RA, RNASE6, HCK, CLEC7A, LY86 
+##     PLAUR, LYZ, C5AR1, CD14, STAB1, LILRB4, IGSF6, FCER1G, TBXAS1, FCGR3A 
+## Negative:  TRBC1, TRBC2, CD3G, CD2, CD3E, CD3D, TRAC, CCL5, SPOCK2, LCK 
+##     CD52, ITK, ZAP70, STAT4, IKZF3, GZMA, TENT5C, IL32, SKAP1, SCML4 
+##     FYN, IL2RG, NKG7, SH2D1A, CD8A, GZMK, ACAP1, CD96, TUBA4A, TC2N 
+## PC_ 4 
+## Positive:  FYN, TRAC, TRBC1, TRBC2, POLR2A, CD3G, IL32, STAT4, CD2, CD3E 
+##     UBC, NLRC5, CD3D, LCK, DDX39B, SPOCK2, CCL5, IL7R, CXCR4, CEMIP2 
+##     ZAP70, IL2RB, ANXA1, CD52, ITK, SH3BGRL3, CD96, RFTN1, AKNA, GZMA 
+## Negative:  MTRNR2L2, FTH1P4, S100A8, FCGR3B, CXCR2, CXCR1, CSF3R, S100A9, AQP9, TNFRSF10C 
+##     FPR2, EGR1, MNDA, TREM1, FPR1, ADGRG3, TFAP2C, SLC11A1, CXCL8, CLEC4E 
+##     SERPINA1, SMIM25, RPL10P6, BCL2A1, PABPC1P3, HCK, CEACAM3, HCAR3, FCGR2A, KRT17 
+## PC_ 5 
+## Positive:  PDZK1, GAS6, ACTA2, ACTG2, ABCG1, COL17A1, LAMB1, PLAT, MATN2, TPM2 
+##     A2M, ECRG4, PDGFRA, TAGLN, LGR6, COL9A1, ITM2C, MIR145, CD93, COL23A1 
+##     EGR2, CDH3, ANKRD65, ITM2A, SCRG1, COMP, COL4A1, DHRS3, EGR1, MIR205 
+## Negative:  SLPI, GABRP, CLDN3, PRR15L, FXYD3, CLDN8, CALML5, MMP7, GPRC5A, WFDC2 
+##     AZGP1, RHOV, ELF3, NECTIN4, PROM1, C5orf46, SLC34A2, KIAA1324, KRT6B, S100P 
+##     TMPRSS2, ELF5, QPCT, CXCR1, ALPL, AC006262.4, KCNN4, S100A8, KLK10, MAL2</code></pre>
+<pre><code>## Warning: The default method for RunUMAP has changed from calling Python UMAP via reticulate to the R-native UWOT using the cosine metric
+## To use Python UMAP via reticulate, set umap.method to &#39;umap-learn&#39; and metric to &#39;correlation&#39;
+## This message will be shown once per session</code></pre>
 <pre><code>## --- pri: Luminal + Myo + T-cell subtypes ---
 ##       Luminal Myo CD4_activated CD8_activated T_Naive Treg gdT
 ## ACC15      16  17           106            41       5   15   5
@@ -3098,7 +3137,43 @@ for (t in tissues) {
 ## ACC7       12   12   3
 ## 
 ## === combined_tme_LN: 3276 -&gt; 669 cells after filtering tissue == &#39;LN&#39; (46600 genes) ===</code></pre>
-<pre><code>## Debug mode is TRUE; skipping FindVariableFeatures / ScaleData / RunPCA / RunUMAP for LN</code></pre>
+<pre><code>## Regressing out percent.mt, nCount_RNA</code></pre>
+<pre><code>## Centering and scaling data matrix</code></pre>
+<pre><code>## PC_ 1 
+## Positive:  CXCR4, TSC22D3, SRGN, CYTIP, ARHGDIB, LAPTM5, HLA-E, CD53, TRAC, CD37 
+##     TRBC1, TRBC2, RAC2, SMAP2, LCP1, TNFAIP3, IL7R, CD3D, CD52, CD2 
+##     CD3E, SLA, CCR7, SELL, STAT4, RGS1, TAGAP, ITGB2, ITK, AC058791.1 
+## Negative:  TM4SF1, SOX4, EPCAM, UBBP2, AC073325.2, KRT8, AC004486.1, MTRNR2L12, UBBP1, CNN3 
+##     AC025627.3, MTRNR2L1, SPINT1, ROCR, CLDN4, CD24, PERP, MTRNR2L2, KRT18, VCAN 
+##     PRAME, MTRNR2L9, KRT23, CCND1, LGALS3BP, RPLP1P11, SNORA70, KRT17, CLDN7, GABRP 
+## PC_ 2 
+## Positive:  COL3A1, COL6A3, COL1A2, PCOLCE, DCN, PDGFRB, IGFBP7, THY1, SULF1, LUM 
+##     TNS1, COL1A1, C1S, FRZB, ISLR, SERPING1, CCDC80, COL5A2, SVEP1, LHFPL6 
+##     GGT5, PODN, BGN, MFAP4, SPARCL1, C7, TIMP3, MMP2, HEYL, RGS5 
+## Negative:  NR4A2, EZR, CLDN4, CXCR4, SPINT1, GABRP, EPCAM, CD24, LAPTM5, CD55 
+##     AZGP1, PIM2, ROCR, CALML5, CLDN3, SAT1, PRAME, PERP, KCNN4, EFNA1 
+##     CD96, CLDN7, ART3, ERBB3, KRT17, KRT23, CLDN10, BTG2, MPZL3, WFDC2 
+## PC_ 3 
+## Positive:  TRAC, TRBC1, CD3E, CD96, ITK, CD3D, CD2, ZAP70, IFITM1, IL7R 
+##     LCK, TRBC2, CD28, LEF1, GCNT4, ITM2A, TRAT1, GIMAP7, OXNAD1, ICOS 
+##     SERPINE2, COL9A1, HAPLN1, DNAJB1, TXK, AC026979.2, STAT4, CD5, SPARC, FABP7 
+## Negative:  IL1B, CD163, SERPINA1, FPR1, OLR1, MS4A6A, LYZ, AC090559.1, FCGR2A, MS4A7 
+##     CXCL8, FCER1G, TYROBP, TREM1, FCGR3A, CYBB, HLA-DRA, CD300C, C5AR1, MS4A4A 
+##     MPEG1, SIGLEC10, ITGAX, HCK, LILRB4, C3AR1, LRRC25, MNDA, AIF1, CSF1R 
+## PC_ 4 
+## Positive:  CD3E, TNFAIP3, CD2, TRAC, TRBC1, CD3D, SLA, ITK, ITGB2, ZAP70 
+##     ANXA1, STAT4, IL7R, OXNAD1, LCK, ID2, CCL5, CST7, ITM2A, IL2RB 
+##     S100A4, TNFRSF1B, TC2N, SELPLG, RGS1, SRGN, PRDM1, IFITM1, STOM, HCST 
+## Negative:  CD79A, TNFRSF13C, BANK1, IGKC, MS4A1, ADAM28, CD22, BLK, CD19, IGHG1 
+##     IGHG3, FCRL1, IGHG4, IRF8, LINC00926, IGHA1, HLA-DRA, IGHG2, IGHGP, IGHM 
+##     IGHJ6, FCER2, IGHA2, CD79B, HLA-DRB6, RUBCNL, FCRL5, NAPSB, AC022239.1, HLA-DOB 
+## PC_ 5 
+## Positive:  CNMD, HAPLN1, COL9A1, SERPINE2, CD96, NREP, RPS4Y1, AQP1, LGR6, BCL2A1 
+##     CLEC11A, EFR3B, MATN1, CP, BST2, QRFPR, ART3, OMG, LIX1, CTNNAL1 
+##     EFHD1, SCUBE3, LYPD5, AC068759.1, IRX6, LOXL4, EDN3, ZNF839P1, SLC39A12, MLC1 
+## Negative:  MMP7, CALML3, EFNA5, KRT7, SLPI, SLC34A2, TFCP2L1, CLDN8, CRYAB, C1orf116 
+##     TACSTD2, PROM1, KRT16, S100A16, MTCO1P53, KRT14, NECTIN4, KRT15, ATP6V1B1, CRABP2 
+##     S100A14, KRT5, LCN2, AP000851.1, PRR15L, KIT, S100A2, ATL2, WFDC2, ALPL</code></pre>
 <pre><code>## --- LN: Luminal + Myo + T-cell subtypes ---
 ##       Luminal Myo CD4_activated CD8_activated T_Naive Treg gdT
 ## ACC22      22  18            47            12      74   10   2

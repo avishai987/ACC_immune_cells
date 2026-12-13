@@ -2839,20 +2839,20 @@ border-radius: 0px;
 
 <h1 class="title toc-ignore">LIANA</h1>
 <h4 class="author">Avishai Wizel</h4>
-<h4 class="date">2026-11-30 13:48:07.380283</h4>
+<h4 class="date">2026-12-13 15:56:30.624153</h4>
 
 </div>
 
 
 <p>#updated threshold in pipe.R</p>
 <pre class="r"><code>library(tidyverse)</code></pre>
-<pre><code>## ── Attaching core tidyverse packages ───────────────────────────────────────────────────────────────────── tidyverse 2.0.0 ──
+<pre><code>## ── Attaching core tidyverse packages ──────────────────────────────────────────────────────────────────────────────────────── tidyverse 2.0.0 ──
 ## ✔ dplyr     1.1.4     ✔ readr     2.1.5
 ## ✔ forcats   1.0.0     ✔ stringr   1.5.2
 ## ✔ ggplot2   3.5.2     ✔ tibble    3.3.0
 ## ✔ lubridate 1.9.4     ✔ tidyr     1.3.1
 ## ✔ purrr     1.1.0     
-## ── Conflicts ─────────────────────────────────────────────────────────────────────────────────────── tidyverse_conflicts() ──
+## ── Conflicts ────────────────────────────────────────────────────────────────────────────────────────────────────────── tidyverse_conflicts() ──
 ## ✖ lubridate::%--%()      masks igraph::%--%()
 ## ✖ dplyr::as_data_frame() masks tibble::as_data_frame(), igraph::as_data_frame()
 ## ✖ purrr::compose()       masks igraph::compose()
@@ -3042,8 +3042,8 @@ patients dotplot</h1>
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;t_cells_to_lum-myo_1+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -3060,8 +3060,8 @@ p = make_dotplot(liana_result_CD45_lum_myo_nectin, immune_cells_to_include, canc
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;t_cells_to_lum-myo_nectin_1+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -3071,7 +3071,7 @@ p = make_dotplot(liana_result_CD45_lum_myo_nectin, immune_cells_to_include, canc
 <pre class="r"><code>adhesion_retention_genes = c(&quot;SELL&quot;,&quot;ITGA4&quot;,&quot;ITGB2&quot;,&quot;CD44&quot;,&quot;JAML&quot;,&quot;PECAM1&quot;,&quot;CXCR4&quot;,&quot;CCR4&quot;,&quot;CD69&quot;)
 liana_result_CD45_lum_myo_adhesion = liana_result_CD45_lum_myo %&gt;%
   purrr::map(~ dplyr::filter(.x , receptor.complex %in% adhesion_retention_genes))
-p = make_dotplot(liana_result_CD45_lum_myo_adhesion, immune_cells_to_include, cancer_cells_to_include, 0.01, patients = c(1,2,3,4), plot = F, unfiltered_dataset = liana_result_CD45_lum_myo, title_prefix = &quot;Significant Adhesion Retention&quot;) +
+p = make_dotplot(liana_result_CD45_lum_myo_adhesion, immune_cells_to_include, cancer_cells_to_include, threshold, patients = c(1,2,3,4), plot = F, unfiltered_dataset = liana_result_CD45_lum_myo, title_prefix = &quot;Significant Adhesion Retention&quot;) +
   aes(shape = factor(specificity == 1)) + 
  scale_shape_manual(values = c(&quot;FALSE&quot; = 19, &quot;TRUE&quot; = 1), guide = &quot;none&quot;)</code></pre>
 <pre><code>## `summarise()` has grouped output by &#39;pair&#39;, &#39;ligand.complex&#39;. You can override using the `.groups` argument.
@@ -3081,8 +3081,8 @@ p = make_dotplot(liana_result_CD45_lum_myo_adhesion, immune_cells_to_include, ca
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;t_cells_to_lum-myo_adhesion_1+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -3100,8 +3100,8 @@ patients dotplot</h1>
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;t_cells_to_lum-myo_2+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -3119,8 +3119,8 @@ patients dotplot</h1>
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;t_cells_to_lum-myo_3+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -3138,8 +3138,8 @@ dotplot</h1>
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;t_cells_to_cancer_1+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -3157,8 +3157,8 @@ dotplot</h1>
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;t_cells_to_cancer_2+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -3176,8 +3176,8 @@ dotplot</h1>
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;t_cells_to_cancer_3+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -3195,8 +3195,8 @@ dotplot</h1>
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;t_cells_to_caf_1+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -3214,8 +3214,8 @@ dotplot</h1>
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;t_cells_to_caf_2+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -3233,8 +3233,8 @@ dotplot</h1>
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;t_cells_to_caf_3+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 
@@ -3250,8 +3250,8 @@ p = make_dotplot(liana_result_CD45_caf_source, immune_cells_to_include, caf_type
 <pre class="r"><code>if (!is.null(p)) {
   svg_filename &lt;- paste0(&quot;caf_to_Tcells_3+patients_&quot;, threshold, &quot;.svg&quot;)
   svglite::svglite(file.path(run_params$data_out_dir, svg_filename),
-                   width = ceiling(ncol(p$data) * 3),
-                   height = max(2.8 + 0.30 * dplyr::n_distinct(p$data$interaction), 5.5))
+                   width = max(5.5 + 0.65 * dplyr::n_distinct(paste(p$data$source, p$data$target)), 8.5),
+                   height = max(3.2 + 0.35 * dplyr::n_distinct(p$data$interaction), 7))
   print(p)
   dev.off()
 

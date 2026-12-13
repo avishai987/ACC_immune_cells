@@ -231,7 +231,7 @@ if (!is.null(p)) {
 adhesion_retention_genes = c("SELL","ITGA4","ITGB2","CD44","JAML","PECAM1","CXCR4","CCR4","CD69")
 liana_result_CD45_lum_myo_adhesion = liana_result_CD45_lum_myo %>%
   purrr::map(~ dplyr::filter(.x , receptor.complex %in% adhesion_retention_genes))
-p = make_dotplot(liana_result_CD45_lum_myo_adhesion, immune_cells_to_include, cancer_cells_to_include, 0.01, patients = c(1,2,3,4), plot = F, unfiltered_dataset = liana_result_CD45_lum_myo, title_prefix = "Significant Adhesion Retention") +
+p = make_dotplot(liana_result_CD45_lum_myo_adhesion, immune_cells_to_include, cancer_cells_to_include, threshold, patients = c(1,2,3,4), plot = F, unfiltered_dataset = liana_result_CD45_lum_myo, title_prefix = "Significant Adhesion Retention") +
   aes(shape = factor(specificity == 1)) + 
  scale_shape_manual(values = c("FALSE" = 19, "TRUE" = 1), guide = "none")
 print(p)

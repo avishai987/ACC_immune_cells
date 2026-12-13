@@ -4,7 +4,6 @@
 
 ### scRNA-seq ו-`LIANA`
 - [ ] **סינון אוטומטי ב-`LIANA`:** להטמיע סינון שקוף לפי אנוטציות `OmniPathR` `intercell` (ליגנד `secreted`/`ecm`/`plasma_membrane_transmembrane`, רצפטור `plasma_membrane_transmembrane`), ולהשוות מול המקרים ש-Roni הסיר ידנית ([LIANA_per_patient.Rmd](../../Notebooks/ccc_analysis/LIANA_per_patient.Rmd) | פגישה 01/12)
-- [ ] **בקרת ספירות תאים (`Supplementary`):** להפיק פיגורה של ספירות תאים מדויקות ל-4 המטופלים בכל אוכלוסייה, כולל `gamma-delta T cells` הקרובים לסף ([Combine_datasets.Rmd](../../Notebooks/Combine_datasets.Rmd) / [LIANA_per_patient.Rmd](../../Notebooks/ccc_analysis/LIANA_per_patient.Rmd) | פגישה 01/12)
 - [ ] **תקשורת עם `innate immune cells`:** לבדוק אינטראקציות `LIANA` של תאי הסרטן וה-`CAF`s מול `innate immune cells` בנפרד מ-`T cells` ([run_LIANA_per_patient.Rmd](../../Notebooks/ccc_analysis/run_LIANA_per_patient.Rmd) | פגישה 01/12)
 - [ ] **אינטראקציות ב-2+ מטופלים:** לבחון תצוגה של אינטראקציות `CAF` ↔ `T cells` המופיעות בלפחות 2 מתוך 4 מטופלים ([LIANA_per_patient.Rmd](../../Notebooks/ccc_analysis/LIANA_per_patient.Rmd) | פגישה 01/12)
 - [ ] **המרת `Figure 4` ל-Heatmap:** לבנות `Gene Expression Heatmap` של `MHC-I` / `MHC-II` וליגנדים בתאי `luminal`, `myoepithelial` ו-`CAF`s, ולבדוק הבדלים בין `luminal` ל-`myoepithelial` (פגישה 01/12)
@@ -32,3 +31,4 @@
 
 ## הושלם (`Done`)
 - [x] **תיקון `LIANA` per-patient:** מיקוד ל-4 המטופלים עם מספיק תאים מכל הסוגים (פגישה 01/12)
+- [x] **בקרת ספירות תאים (`Supplementary`):** הופקה פיגורת `supplementary_cell_counts_4patients.svg` מתוך [05_UMAP_clustering.Rmd](../../Notebooks/05_UMAP_clustering.Rmd) עבור 4 המטופלים ו-11 אוכלוסיות הליבה (כולל הדגשת סף `min_cells = 5` ו-`gdT`)

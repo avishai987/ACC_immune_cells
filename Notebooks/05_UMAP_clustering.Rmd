@@ -308,6 +308,118 @@ combined_plot
 dev.off()
 ```
 
+# Supplementary: 4-Patient Cell Count QC
+
+```{r supplementary_cell_counts_4patients}
+#| fig-height: 10
+#| fig-width: 14
+
+# Summarize exact cell counts per patient and core LIANA population (cells x metadata -> patients x cell_types)
+# e.g., ACC15 + gdT = 5 cells (>= min_cells 5, alpha = 1); ACC5 + gdT = 1 cell (< 5, alpha = 0.35)
+core_cell_types <- c(
+  "Luminal", "Myo",
+  "pan.iCAF", "pan.iCAF.2", "pan.myCAF", "dCAF/pCAF",
+  "CD4_activated", "CD8_activated", "T_Naive", "Treg", "gdT"
+)
+t_cell_types <- c("CD4_activated", "CD8_activated", "T_Naive", "Treg", "gdT")
+min_cells_liana <- 5
+
+# Fixed colorblind-safe palette from acc-plot-style
+acc_cell_colors <- c(
+  "Luminal"       = "#D55E00",
+  "Myo"           = "#0072B2",
+  "pan.iCAF"      = "#E69F00",
+  "pan.iCAF.2"    = "#F0E442",
+  "pan.myCAF"     = "#009E73",
+  "dCAF/pCAF"     = "#56B4E9",
+  "CD4_activated" = "#CC79A7",
+  "CD8_activated" = "#332288",
+  "T_Naive"       = "#88CCEE",
+  "Treg"          = "#AA4499",
+  "gdT"           = "#DDCC77"
+)
+
+combined_tme_pri <- readRDS(input$combined_tme_pri)
+meta_pri <- combined_tme_pri@meta.data
+
+# 1. Identify the 4 CD45+-matched primary patients with T cells (> 0 T cells)
+patients_with_t <- meta_pri %>%
+  dplyr::filter(cell_type_grouped %in% t_cell_types) %>%
+  dplyr::distinct(patient.ident) %>%
+  dplyr::pull(patient.ident) %>%
+  sort()
+
+cat(sprintf("Patients in combined_tme_pri: %d (%d cells) -> %d with T cells (%s)\n",
+            dplyr::n_distinct(meta_pri$patient.ident),
+            nrow(meta_pri),
+            length(patients_with_t),
+            paste(patients_with_t, collapse = ", ")))
+stopifnot(length(patients_with_t) == 4)
+
+# 2. Filter to the 4 patients and 11 core LIANA populations, keeping explicit zeros
+counts_df <- meta_pri %>%
+  dplyr::filter(
+    patient.ident %in% patients_with_t,
+    cell_type_grouped %in% core_cell_types
+  ) %>%
+  dplyr::count(patient.ident, cell_type_grouped, name = "n_cells") %>%
+  tidyr::complete(
+    patient.ident = patients_with_t,
+    cell_type_grouped = core_cell_types,
+    fill = list(n_cells = 0L)
+  ) %>%
+  dplyr::mutate(
+    patient.ident = factor(patient.ident, levels = c("ACC5", "ACC7", "ACC15", "ACC22")),
+    cell_type_grouped = factor(cell_type_grouped, levels = core_cell_types),
+    passes_min_cells = n_cells >= min_cells_liana
+  )
+
+cat(sprintf("Cells retained across 4 patients & 11 core populations: %d\n", sum(counts_df$n_cells)))
+stopifnot(nrow(counts_df) == length(patients_with_t) * length(core_cell_types))
+
+# Print exact patient x cell_type count table for report verification
+print(tidyr::pivot_wider(counts_df, id_cols = patient.ident, names_from = cell_type_grouped, values_from = n_cells))
+
+# 3. Faceted barplot with min_cells = 5 threshold and exact count labels
+p_counts <- ggplot(counts_df, aes(x = patient.ident, y = n_cells, fill = cell_type_grouped, alpha = passes_min_cells)) +
+  geom_col(width = 0.72, color = "grey25", linewidth = 0.25) +
+  geom_hline(yintercept = min_cells_liana, linetype = "dashed", color = "firebrick", linewidth = 0.6) +
+  geom_text(aes(label = n_cells), vjust = -0.35, size = 3.6, alpha = 1, fontface = "bold") +
+  facet_wrap(~ cell_type_grouped, scales = "free_y", ncol = 4) +
+  scale_fill_manual(values = acc_cell_colors, guide = "none") +
+  scale_alpha_manual(
+    values = c("TRUE" = 1.0, "FALSE" = 0.35),
+    labels = c("TRUE" = ">= 5 cells (LIANA min_cells)", "FALSE" = "< 5 cells (below LIANA min_cells)"),
+    name = "LIANA threshold"
+  ) +
+  scale_y_continuous(expand = expansion(mult = c(0, 0.22))) +
+  labs(
+    title = "Per-Patient Cell Counts Across Core LIANA Populations (n = 4)",
+    subtitle = stringr::str_wrap(
+      "CD45+-matched primary ACC patients; dashed red line marks liana_wrap min_cells = 5 (transparent bars < 5)",
+      width = 75
+    ),
+    x = "Patient",
+    y = "Cell count"
+  ) +
+  theme_classic(base_size = 14) +
+  theme(
+    plot.title.position = "plot",
+    plot.title = element_text(size = 18, face = "bold", hjust = 0.5),
+    plot.subtitle = element_text(size = 13, hjust = 0.5),
+    axis.text.x = element_text(angle = 45, vjust = 1, hjust = 1),
+    strip.background = element_rect(fill = "grey95", color = "grey70"),
+    strip.text = element_text(face = "bold", size = 12),
+    legend.position = "bottom"
+  )
+
+print(p_counts)
+
+svglite::svglite(file.path(params$data_out_dir, "supplementary_cell_counts_4patients.svg"), width = 14, height = 10)
+print(p_counts)
+dev.off()
+```
+
 
 ```{r}
 acc_immune_filtered

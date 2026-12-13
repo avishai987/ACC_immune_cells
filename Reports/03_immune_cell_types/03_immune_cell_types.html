@@ -2839,7 +2839,7 @@ border-radius: 0px;
 
 <h1 class="title toc-ignore">Cell types</h1>
 <h4 class="author">Avishai Wizel</h4>
-<h4 class="date">2026-11-26 12:55:04.739049</h4>
+<h4 class="date">2026-12-13 13:21:08.770434</h4>
 
 </div>
 
@@ -2852,12 +2852,12 @@ library(Seurat)</code></pre>
 ## for R may have changed</code></pre>
 <pre class="r"><code>library(ggplot2)
 library(tidyverse)</code></pre>
-<pre><code>## ── Attaching core tidyverse packages ──────────────────────────────────────────────────────────────────────────────────────── tidyverse 2.0.0 ──
+<pre><code>## ── Attaching core tidyverse packages ───────────────────────────────────────────────────────────────────── tidyverse 2.0.0 ──
 ## ✔ dplyr     1.1.4     ✔ readr     2.1.5
 ## ✔ forcats   1.0.0     ✔ stringr   1.5.2
 ## ✔ lubridate 1.9.4     ✔ tibble    3.3.0
 ## ✔ purrr     1.1.0     ✔ tidyr     1.3.1</code></pre>
-<pre><code>## ── Conflicts ────────────────────────────────────────────────────────────────────────────────────────────────────────── tidyverse_conflicts() ──
+<pre><code>## ── Conflicts ─────────────────────────────────────────────────────────────────────────────────────── tidyverse_conflicts() ──
 ## ✖ lubridate::%--%()      masks igraph::%--%()
 ## ✖ dplyr::as_data_frame() masks tibble::as_data_frame(), igraph::as_data_frame()
 ## ✖ purrr::compose()       masks igraph::compose()
@@ -2899,11 +2899,11 @@ library(Matrix)</code></pre>
 output = pipeline$immune_identity$output</code></pre>
 <div id="functions" class="section level1" number="1">
 <h1><span class="header-section-number">1</span> Functions</h1>
-<pre class="r"><code>scAssign_db &lt;- function(tissue) {
+<pre class="r"><code>scAssign_db &lt;- function(tissue, db_ = input$sctype_db) {
   lapply(c(&quot;dplyr&quot;,&quot;Seurat&quot;,&quot;HGNChelper&quot;), library, character.only = T)
   source(&quot;https://raw.githubusercontent.com/IanevskiAleksandr/sc-type/master/R/gene_sets_prepare.R&quot;); source(&quot;https://raw.githubusercontent.com/IanevskiAleksandr/sc-type/master/R/sctype_score_.R&quot;)
   
-  db_ = &quot;https://raw.githubusercontent.com/IanevskiAleksandr/sc-type/master/ScTypeDB_full.xlsx&quot;;
+  # Load local ScTypeDB_full.xlsx (defined in pipe.R) instead of fetching from GitHub
   tissue = tissue # e.g. Immune system,Pancreas,Liver,Eye,Kidney,Brain,Lung,Adrenal,Heart,Intestine,Muscle,Placenta,Spleen,Stomach,Thymus 
   
   # prepare gene sets

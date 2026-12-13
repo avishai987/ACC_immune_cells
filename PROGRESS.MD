@@ -1,38 +1,35 @@
-# PROGRESS.md — ACC Tumor Microenvironment (TME) & Intercellular Signaling
+# PROGRESS.MD — ACC Tumor Microenvironment (TME) & Intercellular Signaling
 
 ## 1. Core Objective & Biological Question
-* **Research Question:** Deciphering the mechanisms driving the `Immune-Cold` phenotype in **Adenoid Cystic Carcinoma (ACC)**—specifically mapping the division of labor between `iCAFs` (recruiting and sequestering `T` cells in the peritumoral stroma via the `CXCL12`/`CXCL14`–`CXCR4` axis) and epithelial compartments (`Luminal` vs. `Myoepithelial`) in anchoring `T_Naive`/`Tregs` (`VCAN`–`SELL`) and arresting priming into effector states.
-* **Data & Modalities:** Single-cell transcriptomics (`scRNA-seq`, plate-based `Smart-seq2`, $n=7$ `Primary` ACC patients after filtering out `-LN` plates), validated across 3 independent `Bulk RNA-seq` cohorts (`Ferrarotto` $n=54$, `Brayer`, `Dou`) using deconvolution (`CIBERSORTx`) and clinical survival metadata (`TNM`, `Status2`, `TTDeath`).
-* **Algorithmic Goal:** Establishing a statistically rigorous cell-cell communication pipeline (`Pooled LIANA` $\rightarrow$ `DE` / `NicheNet` $\rightarrow$ `Bulk` interaction models) resilient to compositional skew and `Low-N` cluster size bias for manuscript preparation.
+* **Research Question:** Deciphering the mechanisms driving the `Immune-Cold` phenotype in **Adenoid Cystic Carcinoma (ACC)**—specifically mapping:
+  1. **Tumor ↔ T cells:** `Luminal` cells as the primary source of `NECTIN–TIGIT` (`NECTIN2`) checkpoint inhibition toward mature `T` cells, alongside `MHC-I` / `APM` downregulation.
+  2. **CAF ↔ T cells:** Functional split between `iCAFs` (recruiting `T` cells via chemokines) and `myCAFs` (delivering inhibitory signals including `HLA-G`), with `CD4 T` cells signaling back to tumor and stroma via `CD40LG`.
+* **Data & Modalities:** `scRNA-seq` (`Smart-seq2`, `n=7` `Primary` ACC patients total, with `n=4` `CD45+`-matched patients driving cell-cell communication) and 3 independent `Bulk RNA-seq` cohorts (`Ferrarotto` `n=54`, `Brayer`, `Dou`) via `CIBERSORTx` deconvolution and survival analysis.
 
 ---
 
-## 2. Experiment Log (Completed Runs)
+## 2. Experiment Log (Key Milestones)
 
-| Run / ID | Hypothesis / Change | Key Metrics | Takeaway / Artifact Check |
-| :--- | :--- | :--- | :--- |
-| **Per-Patient LIANA (`n >= 2` patients)** | Compare T-cell crosstalk across `pan.iCAF`/`myCAF` and `Luminal`/`Myoepithelial` compartments | `CXCL12/14 -> CXCR4` significant (`p < 0.01`) in `pan.iCAF`; exclusive `Luminal` adhesion hits with `T_Naive` and `Treg` (including `VCAN -> SELL`) | **Artifact Alert:** 3/7 patients (`ACC19`, `ACC21`, `ACC2`) have `0` `T` cells; in `T`-cell-bearing patients, `Myo` counts are only `3–7` cells/patient, creating severe statistical power asymmetry against `Luminal` |
-| **scRNA-seq Metadata & Plate QC** | Audit cause of zero `T` cells and identify non-primary lymph node (`-LN`) plates | Absent `origin == "immune"` plates in `ACC19`/`ACC21`; `-LN` plates identified in `ACC22` and `ACC7` | Confirmed `0` `T` cells in `ACC19`/`ACC21` is a `FACS` sorting artifact; `-LN` plates removed, retaining strictly `Primary` tumor cells |
-| **starCAT T-cell Program Usage (`cutoff > 0.025`)** | Quantify functional T-cell states to test classical `Exhaustion` vs. alternative arrest states | `Exhaustion` = `1.2%`, `TIMD4.TIM3` = `0%`, `CellCycle` < `1%`; dominant programs: `CD172a.MERTK` (`98%`), `CD40LG.TXNIP` (`66.6%`), `Cytotoxic` (`48.9%`), `Multi_Cytokine` (`14.5%`) | Rules out linear `Pseudotime/Trajectory` inference; focuses `NicheNet` target signatures on `Cytotoxic`, `Multi_Cytokine`, and `CD40LG.TXNIP` |
-| **Bulk Deconvolution Correlations (3 Cohorts)** | Test association between `Luminal_fraction` (`Lum / (Lum + Myo)`) and immune subset fractions | Significant positive correlation with `naive_t_cells_fraction` (`Ferrarotto` `***`, `Brayer` `**`, `Dou` `*`) and `T_Innate_like` (`**`); negative correlation with `CD8_memory` / `CD4_helper` | Supports the epithelial division of labor (`Luminal` $\leftrightarrow$ `Naive`, `Myo` $\leftrightarrow$ `Activated`), requiring `Absolute mode` and marker-level checks to rule out `Sum-to-1` compositional artifacts |
-| **Bulk Cox Survival (`Ferrarotto`, `n=54`)** | Evaluate independent prognostic value of `lum_ratio` and `Treg` with/without `Stage` adjustment | Unadjusted: `lum_ratio` (`HR=0.35, p=0.0396`), `Treg` (`HR=0.64, p=0.036`); Stage-adjusted: `STAGEunk` (`HR=5.09, p=6.9e-5`) absorbs model variance | `STAGEunk` induces overfitting and distorts baseline stage hazard ratios; use `Status2` (`WD`/`DOD` vs. `NED`/`LF`) and run sensitivity models excluding/merging `STAGEunk` |
-| **`Combine_datasets.Rmd` & `lum_myo_cutoff = 0` Sensitivity** | Centralize `scRNA-seq` merging (`pri` + `LN`), save `acc_immune_labeled.RDS`, and test `lum_myo_cutoff = 0` vs `1` in `Per-Patient LIANA` | At `cutoff = 0`, `Myo` passes `min_cells = 5` in all 4 T-cell patients (`ACC15`, `ACC22`, `ACC5`, `ACC7`); ECM hits (`COL*`, `LAM*`, `THBS*`, `CCN1/2`, `CXCL14`) shift from `Luminal` to `Myo`; `Luminal` retains `VCAN->SELL`, `CXADR->JAML`, `MMP7->CD44`, `NECTIN2/4->TIGIT/CD96` | Proves earlier `Luminal` ECM hits were an artifact of `Myo` dropout (`< 5` cells) in `ACC22`/`ACC7` at `cutoff = 1`, while `VCAN->SELL`, `CXADR->JAML`, `MMP7->CD44`, and `NECTIN` axes are robust `Luminal` signals |
-| **Pooled LIANA (`run_LIANA.Rmd` + `Liana.Rmd`)** | Run single pooled `LIANA` on `combined_tme_pri` (`Cancer/CAF -> T cells`) and audit per-patient expression recurrence (`pct >= 0.1`) | Pipeline wired via `pipe.R` (`run_params` as single source of truth); `Liana.html` rendered with `is_nectin` and `is_chemokine` highlights and per-patient counts | Eliminates per-patient `Low-N` power asymmetry during discovery while preserving patient-level recurrence transparency |
+| Milestone | Scope / Change | Key Findings & Status |
+| :--- | :--- | :--- |
+| **scRNA-seq QC & Cohort Alignment** | Removed `-LN` plates; audited `0` `T`-cell patients (`ACC19`, `ACC21`, `ACC2`); set `lum_myo_cutoff = 0` | Confirmed `0` `T` cells in `ACC19`/`ACC21` is a `FACS` sorting artifact; `cutoff = 0` resolved `Myo` dropout (`< 5` cells), leaving `n=4` well-represented `CD45+`-matched primary patients |
+| **starCAT T-cell Programs** | Quantified functional `T`-cell states (`cutoff > 0.025`) | Classical `Exhaustion` is minimal (`1.2%`), ruling out linear exhaustion/trajectory models |
+| **LIANA Cell-Cell Communication (`n=4` matched)** | Fixed per-patient `LIANA` cell-count bias (`4` `Luminal` vs `2` `Myo` imbalance) | `Luminal`: `NECTIN2–TIGIT` to mature `T` cells; `iCAF`: homing chemokines; `myCAF`: inhibitory `HLA-G` (enriched in rare `gamma-delta T` cells); `CD4 T`: `CD40LG` to tumor & stroma |
+| **Bulk Deconvolution & Survival (`3` Cohorts)** | `CIBERSORTx` correlations and survival across `Ferrarotto`, `Brayer`, `Dou` | `Luminal` correlates with `naive T` / `CD4`; survival trends in expected direction (not yet significant); splitting `CAF`s into subtypes breaks the `Luminal`–`Naive` correlation; `Comm_analysis_bulk.qmd` yielded `0` hits |
 
 ---
 
 ## 3. Key Methodological Decisions & Constraints
-* **Transition to Pooled LIANA (`Primary` cells only):** Due to uneven plate sorting (`Smart-seq2`) and low per-patient `Myo` counts in immune-sorted samples, run `liana_wrap()` on a pooled object of all `Primary` cells (`Myo=333`, `Luminal=208`, `pan.iCAF=172`, `pan.myCAF=162`, `CD4_activated=183`, `CD8_activated=175`, `Treg=49`, `T_Naive=28`).
-* **Anti-Single-Patient Dominance Filter:** Post-pooling, annotate and rank `L-R` pairs by per-patient expression recurrence (`pct >= 0.1` in sender and receiver across $\ge 2$ independent patients, without requiring co-detection within the same patient).
-* **Cluster Size & Low-N Bias Control:**
-  * Enforce `min_cells = 10` (excluding `Naive B`, $n=5$, and focusing core claims on the 4 well-powered `T`-cell subsets).
-  * Avoid relying solely on permutation `p-values` when comparing unequal cluster sizes (`T_Naive=28` vs. `Activated ~180`): validate comparative claims via direct ligand/receptor `DE` (`FindMarkers` / `Pseudobulk`), `Magnitude`/`Specificity` metrics (`NATMI`), and `Bootstrapped Subsampling` ($k=28$, 20–50 iterations).
-* **No Pseudotime / No Unverified Literature Signatures:** Do not run `Trajectory` inference on `T` cells, and do not feed unexpressed literature `Exhaustion` gene sets into `NicheNet` (`geneset_oi` must derive from observed `DEGs` or active `starCAT` programs).
-* **Computational & Governance Constraints:** Execute permutation-heavy workloads (`LIANA bootstraps`, `NicheNet CV`) as batch jobs on `SLURM`; never load or print patient identifiers or large binary files (`*.rds`, `*.h5ad`) into chat context.
+* **Manuscript Structure (`2026-12-01` Meeting):** Split results into two clear sections—**Tumor ↔ T cells** and **CAF ↔ T cells**—ending with `CD4 T` `CD40LG` → stroma/tumor (connecting to the *Nature Communications* `CD40`/cisplatin ACC paper).
+* **Cohort Framing (`n=4` vs `n=7`) & Rare Cells:** Be transparent in abstracts/text that `CD45+`-matched analyses rely on `n=4` patients; add a `Supplementary` per-patient cell-count figure, and temper claims on low-count `gamma-delta T` cells (`HLA-G`).
+* **Automated `LIANA` Localization Filtering:** `LIANA` already runs on `Consensus`; replace manual removal of biologically implausible pairs (intracellular ligands with extracellular receptors) with an automated `OmniPathR` `intercell` localization filter, and test a `>= 2` patient recurrence view for `CAF` ↔ `T` cells.
+* **Replacing Negative `LIANA` Plots with `MHC-I` / `APM`:** Drop `LIANA` absence dot-plots (avoiding non-tumor `CD80`/`CD86` co-stimulation assumptions) in favor of direct gene-expression heatmaps (`MHC-I`/`MHC-II` across `Luminal`, `Myo`, `CAF`) and `Bulk` `APM` checks.
+* **Scope & Prioritization Before `Spatial`:**
+  * Analyze `innate immune` interactions separately from `T` cells (and label `T`-cell-only plots accurately as `T cells`, not `immune cells`).
+  * Defer `Spatial Transcriptomics` (and grant/funding expansion) until the core story and targeted `Bulk` validation (`NECTIN2–TIGIT`, `CD40LG–CD40`, `HLA-G`, `APM`, and `CAF`-subtype `CIBERSORTx` troubleshooting) are completed ahead of the `2027-01-05` meeting.
+* **Governance:** Run heavy workloads on `SLURM`; never print patient identifiers or raw matrices in chat.
 
 ---
 
-## 4. Next Steps (Actionable Queue for Positron)
-1. **Compare Pooled vs. Per-Patient LIANA & Finalize `lum_myo_cutoff`:** Review `Reports/ccc_analysis/Liana/Liana.html` alongside `Liana_per_patient.html` (`0` vs `1` cutoff sensitivity) and decide whether to wire `Nichenet_targets_GSEA.Rmd` and `Comm_analysis_bulk.qmd` to the pooled `liana_result.RDS`.
-2. **Direct Ligand/Receptor DE & Subsampled Bootstrap Validation (`scRNA-seq`):** Run direct `DE` testing (`Luminal` vs. `Myo` for anchoring ligands such as `VCAN`, `CXADR`, `MMP7`, `LAMB2`; and `T_Naive` vs. `CD4/CD8_activated` for receptors such as `SELL`, `CXCR4`), alongside `Bootstrapped Pooled LIANA` ($k=28$ cells per `T`-cell subset, 20 iterations) to verify rank stability independent of $N$.
-3. **Bulk Absolute Mode, Single-Marker & Interaction Synergy Check (`Bulk RNA-seq`):** Validate across the 3 `Bulk` cohorts (using `Absolute` deconvolution scores and normalized expression of `CD3D`, `SELL`, `CCR7`, `CD8A`, `GZMB`) whether high `Luminal_fraction` reflects absolute `Naive` accumulation or `Effector` depletion, and fit interaction models `lm(Program_Score ~ Ligand * Cell_Fraction)` with `FDR` correction for top candidate ligands.
+## 4. Next Steps
+* Active, prioritized action items are tracked in [docs/TODO.md](docs/TODO.md).

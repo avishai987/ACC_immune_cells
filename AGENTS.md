@@ -14,6 +14,11 @@
 ## Project workflow
 - in pipe.R and Makefile (pipe.R writes to Makefile). Inspect there if you need.
 - Reference papers for algorithms/methods are in `ref_papers/`—consult them when verifying algorithmic assumptions, statistical properties, or citations.
+- Whenever executing `make` or `Rscript` (with user approval), always run inside the `ACC_CD45` conda environment (e.g., `conda run -n ACC_CD45 ...` or sourcing `conda.sh` and running `conda activate ACC_CD45`).
+- Project skills in `.agents/skills/`:
+  - `acc-plot-style`: Follow automatically when creating/updating figures (palettes, fonts, `svglite` sizing, UMAP rasterization).
+  - `pipeline-coherence-audit`: On-demand cross-notebook consistency audit (inputs, filters, params -> MD artifact).
+  - `methods-reviewer`: On-demand peer-review methodological critique backed by `ref_papers/` and vignettes (-> MD artifact).
 ---
 
 ## 3. Repository Governance, Privacy & State Updates
@@ -24,8 +29,9 @@
   - Inspect existing R/Python scripts strictly in to verify methodological assumptions during algorithmic discussions (e.g., checking for data leakage, normalization order, background gene definitions, dynamic coefficient extraction, or filtering thresholds).
   - Do **not** flood the chat with unsolicited code blocks or full script rewrites; discuss logic and architecture concisely.
 - **Data Privacy & Heavy Files Restriction:**
-  - **Strictly forbidden** to read, load, parse, or print raw sequencing data, patient/sample identifiers (`BioSample`, `TID`, `SRA` run tables), or heavy binary/log artifacts (`*.rds`, `*.h5ad`, `*.bam`, `*.fastq*`, `*.mtx`, `logs/`).
-  - Rely exclusively on aggregated summary statistics, model outputs (`NES`, `FDR`, `aupr_corrected`, regression `beta` & `p-adj`), and `PROGRESS.md`.
+  - **Strictly forbidden** to read, load, parse, or print raw sequencing data (`*.fastq*`, `*.fq*`, `*.fasta*`, `*.bam`, `*.sam`), sensitive patient/run identifier tables (`BioSample`, `TID`, `SRA` run tables), or `logs/`.
+  - **Allowed (`Schema Inspection` only):** You may inspect `*.rds` / `*.h5ad` objects via a short `Rscript` in `ACC_CD45` strictly to print compact schema/summary metadata (`dim()`, `Assays()`, `colnames(@meta.data)`, `table(...)`, `head(@meta.data, 3)`). Never open binary files as text and never print full expression matrices into chat context.
+  - For analytical conclusions, rely on aggregated summary statistics, model outputs (`NES`, `FDR`, `aupr_corrected`, regression `beta` & `p-adj`), and `PROGRESS.md`.
 - **End-of-Session Update (`PROGRESS.md`):**
   - At the conclusion of any analytical discussion or experiment review, update `PROGRESS.md` with:
     1. **Methodological Decision & Statistical Rationale:** What was decided and why (including sensitivity/control justifications).
@@ -50,8 +56,10 @@
 ---
 
 ## 5. Human-in-the-Loop Research Control & Code Simplicity
-- **Clarity Over Production Engineering:** Write simple, linear, transparent research code (with brief English comments explaining *why*), even if slightly less computationally efficient. Avoid production-style boilerplate, clever abstractions, unnecessary helper wrappers, or excessive defensive checks—keep only essential, obvious checks.
+- **Clarity Over Production Engineering:** Write simple, linear, transparent research code, even if slightly less computationally efficient. At the start of each block, add a short English overview with the data shape (e.g., `# cells x genes`, `# samples x cell_types`) and a tiny concrete example (e.g., `# e.g., iCAF=0.15, total_CAF=0.20 -> iCAF_fraction=0.75`), **and** add a brief inline comment on each logical sub-step inside the block explaining what happens. Avoid production-style boilerplate, clever abstractions, unnecessary helper wrappers, or excessive defensive checks—keep only essential, obvious checks.
 - **No Silent Parameter Changes:** Never choose, tune, or alter scientific/statistical parameters (`cutoff`, `nfeatures`, `dims`, `threshold`, `vars.to.regress`, `min_cells`, gene lists) without explicitly flagging them and getting user approval first.
-- **Attrition & Sanity Checks:** Every filtering, merging, or subsetting step must print before/after cell and gene counts plus per-patient `table()` summaries so nothing is lost silently.
+- **Attrition & Sanity Checks:** Every filtering, merging, or subsetting step must print before/after cell/sample and gene counts plus per-patient `table()` summaries, and significant `.Rmd`/`.qmd` transformations should print concise real-data previews (`dim()`, `summary()`, or `head(..., 5)`) for quick inspection in the rendered HTML report.
 - **Downstream Impact Check:** Before changing any `pipe.R` output, `meta.data` column name, or `params`, trace and report which downstream notebooks in `pipe.R` are affected.
-- **No Unsolicited Execution:** Never run `make`, `Rscript pipe.R`, or `SLURM` jobs that overwrite `Reports/` or `RDS` outputs without explicit user instruction.
+- **No Unsolicited Execution & Wait Before `make`:** Never run `make`, `Rscript pipe.R`, or `SLURM` jobs that overwrite `Reports/` or `RDS` outputs without explicit user instruction. After editing any `.Rmd`, `.qmd`, or `pipe.R` file, always stop and wait for explicit user approval before running `make` (even if `make` was requested earlier in the conversation), so the user can review and confirm the edits first.
+- **Sync Commits (`.Rmd` + `Reports/`):** Always ensure `make` has been run before committing so each `.Rmd` and its rendered `Reports/` outputs (`.html`, `.svg`, `session_info.txt`) are committed together in sync.
+- **Logical/Statistical Verification (`bioinfo-code-audit`):** On any non-cosmetic data or statistical edit (filtering, joins, normalization, scoring, modeling), follow `.agents/skills/bioinfo_code_audit/SKILL.md`: run a 4–6 row synthetic toy-data check in `ACC_CD45`, keep 1–2 essential `stopifnot()` invariants, and run an independent read-only `research` subagent audit before asking the user to run `make`.

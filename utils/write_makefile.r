@@ -2,7 +2,7 @@ library(MakefileR)
 write_makefile_with_pipeline <- function(pipeline, file_name = "Makefile") {
   mkfile = makefile() 
   all_rules = c()
-  mkfile = mkfile + make_rule(".Phony", "all")
+  mkfile = mkfile + make_rule(".PHONY", "all")
   for (i in 1:length(pipeline)) {
     all_rules = c(all_rules,  names(pipeline)[[i]])
   }
@@ -16,8 +16,8 @@ write_makefile_with_pipeline <- function(pipeline, file_name = "Makefile") {
       params_str = ""
     }
 
-    mkfile = mkfile +   make_comment(c("============", names(pipeline)[[i]], "============")) + # comment  
-      make_rule(names(pipeline)[[i]], unlist(pipeline[[i]]$output), paste("@echo  $@ is up to date", params_str )) #define rule output
+    mkfile = mkfile + make_comment(c("============", names(pipeline)[[i]], params_str, "============")) +
+      make_rule(names(pipeline)[[i]], unlist(pipeline[[i]]$output)) # target alias without noisy echo
     if(is.null(pipeline[[i]]$shell)){
       mkfile = mkfile + make_rule(targets = c(unlist(pipeline[[i]]$output),"&"), deps = unlist(pipeline[[i]]$input), #run rscript, add & for grouped tagets
                                   script =paste("Rscript ./utils/render.R",

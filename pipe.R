@@ -41,7 +41,8 @@ pipeline[["cell_types"]] = list(
 pipeline[["immune_identity"]] = list(
   input = list(
     script = "./Notebooks/03_immune_cell_types.Rmd",
-    immune = pipeline$cell_types$output$immune
+    immune = pipeline$cell_types$output$immune,
+    sctype_db = "input_data/ScTypeDB_full.xlsx"
   ),
   output = list(
     report = "./Reports/03_immune_cell_types/03_immune_cell_types.html",
@@ -113,7 +114,8 @@ pipeline[["combine_datasets"]] = list(
     combined_cancer_LN = "./Reports/ccc_analysis/Combine_datasets/combined_cancer_LN.RDS"
   ),
   params = list(
-    lum_myo_cutoff = 0
+    lum_myo_cutoff = 0,
+    debug = F
   )
 )
 
@@ -134,6 +136,7 @@ pipeline[["umap_clustering"]] = list(
 
 ####################################### immune markers in ACC cancer cells ####################################################
 
+# [LEGACY / NOT IN ACTIVE ANALYSIS]
 pipeline[["cancer_pathway_analysis"]] = list(
   input = list(
     script = "./Notebooks/06_immune_markers_ACC.Rmd",
@@ -216,6 +219,7 @@ pipeline[["Liana_per_patient"]] = list(
   )
 
 
+# [LEGACY / NOT IN ACTIVE ANALYSIS]
 pipeline[["pathways_for_Nichenet"]] = list(
   input = list(
     script = "./Notebooks/ccc_analysis/pathways_for_Nichenet.Rmd",
@@ -271,16 +275,19 @@ pipeline[["Nichenet_targets_GSEA"]] = list(
 pipeline[["TPM_for_signature_matrix"]] = list(
   input = list(
     script = "./Notebooks/Bulk_deconv/Creat_TPM_matrix_for_csx_signature.Rmd",
-    combined_acc_immune_caf = pipeline$combine_datasets$output$combined_acc_immune_caf
+    combined_acc_immune_caf = pipeline$combine_datasets$output$combined_acc_immune_caf,
+    caf_signatures = "./input_data/NIHMS1678398-supplement-2.xlsx",
+    sctype_db = "input_data/ScTypeDB_full.xlsx"
   ),
   output = list(
     report = "Reports/Bulk_deconv/Creat_TPM_matrix_for_csx_signature/Creat_TPM_matrix_for_csx_signature.html",
     tpm_matrix = "Reports/Bulk_deconv/Creat_TPM_matrix_for_csx_signature/acc_tpm_for_signature_matrix.txt"
   ),
   params = list(
-    only_primary = F,
+    only_primary = T,
     use_var_genes = F,
-    top_var_genes = 10000
+    top_var_genes = 10000,
+    min_cells = 10
   )
 )
 
@@ -336,7 +343,7 @@ pipeline[["Dou_CIBERSORT_analysis"]] = list(
   input = list(
     script = "./Notebooks/Bulk_deconv/Dou_CIBERSORT_analsyis.Rmd",
     dou_acc_survival = "input_data/Dou_PMC8450584/PMC8450584_DataSheet_2.xlsx",
-    cs_result = "input_data/CIBERSORTx_result/CIBERSORTx_Job16_Results_dou_all_withMarkers_relative_bBatchcorrect_2025_09_29.csv"
+    cs_result = "input_data/CIBERSORTx_result/CIBERSORTx_Job37_Results.csv"
   ),
   output = list(
     report = "Reports/Bulk_deconv/Dou_CIBERSORT_analsyis/Dou_CIBERSORT_analsyis.html"
@@ -347,7 +354,7 @@ pipeline[["Dou_CIBERSORT_analysis"]] = list(
 pipeline[["ferrarotto_CIBERSORT_analysis"]] = list(
   input = list(
     script = "./Notebooks/Bulk_deconv/Ferrarotto_CIBERSORT_analsyis.Rmd",
-    cs_result = "input_data/CIBERSORTx_result/CIBERSORTx_Job25_Results_ferrarotto_withMarkers_relative_bBatchcorrect.csv",
+    cs_result = "input_data/CIBERSORTx_result/CIBERSORTx_Job38_Results.csv",
     ferra_clinical = "input_data/Ferrarotto_PMC7854509/CCR2020_Clinical.xlsx"
   ),
   output = list(
@@ -360,7 +367,7 @@ pipeline[["Brayer_CIBERSORT_analysis"]] = list(
     script = "./Notebooks/Bulk_deconv/Brayer_CIBERSORT_analysis.Rmd",
     DK_clinical = "./input_data/Brayer_PMC10000625_and_PMC5800907/DK_sample_data_table2.csv",
     TX_clinical = "./input_data/Brayer_PMC10000625_and_PMC5800907/TX_sample_data_table2.csv",
-    cs_result = "input_data/CIBERSORTx_result/CIBERSORTx_Job31_Results.csv"
+    cs_result = "input_data/CIBERSORTx_result/CIBERSORTx_Job39_Results.csv"
   ),
   output = list(
     report = "Reports/Bulk_deconv/brayer_CIBERSORT_analsyis/brayer_CIBERSORT_analsyis.html"
@@ -370,9 +377,9 @@ pipeline[["Brayer_CIBERSORT_analysis"]] = list(
 pipeline[["Comm_analysis_bulk"]] = list(
   input = list(
     script = "./Notebooks/Bulk_deconv/Comm_analysis_bulk.qmd",
-    cs_result_dou = "input_data/CIBERSORTx_result/CIBERSORTx_Job16_Results_dou_all_withMarkers_relative_bBatchcorrect_2025_09_29.csv",
-    cs_result_ferrarotto = "input_data/CIBERSORTx_result/CIBERSORTx_Job25_Results_ferrarotto_withMarkers_relative_bBatchcorrect.csv",
-    cs_result_brayer = "input_data/CIBERSORTx_result/CIBERSORTx_Job31_Results.csv",
+    cs_result_dou = "input_data/CIBERSORTx_result/CIBERSORTx_Job37_Results.csv",
+    cs_result_ferrarotto = "input_data/CIBERSORTx_result/CIBERSORTx_Job38_Results.csv",
+    cs_result_brayer = "input_data/CIBERSORTx_result/CIBERSORTx_Job39_Results.csv",
     dou_exprs = pipeline$create_dou_matrix$output$dou_exprs,
     ferra_exprs = pipeline$create_ferrarotto_matrix$output$ferra_exprs,
     brayer_exprs = pipeline$create_brayer_matrix$output$brayer_exprs,
@@ -393,9 +400,9 @@ pipeline[["Survival_analysis"]] = list(
     ferra_clinical = "input_data/Ferrarotto_PMC7854509/CCR2020_Clinical.xlsx",
     DK_clinical = "./input_data/Brayer_PMC10000625_and_PMC5800907/DK_sample_data_table2.csv",
     TX_clinical = "./input_data/Brayer_PMC10000625_and_PMC5800907/TX_sample_data_table2.csv",
-    cs_result_dou = "input_data/CIBERSORTx_result/CIBERSORTx_Job16_Results_dou_all_withMarkers_relative_bBatchcorrect_2025_09_29.csv",
-    cs_result_ferrarotto = "input_data/CIBERSORTx_result/CIBERSORTx_Job25_Results_ferrarotto_withMarkers_relative_bBatchcorrect.csv",
-    cs_result_brayer = "input_data/CIBERSORTx_result/CIBERSORTx_Job31_Results.csv"
+    cs_result_dou = "input_data/CIBERSORTx_result/CIBERSORTx_Job37_Results.csv",
+    cs_result_ferrarotto = "input_data/CIBERSORTx_result/CIBERSORTx_Job38_Results.csv",
+    cs_result_brayer = "input_data/CIBERSORTx_result/CIBERSORTx_Job39_Results.csv"
 
 
   ),
@@ -407,6 +414,7 @@ pipeline[["Survival_analysis"]] = list(
 
 ######################################## Pathway_analysis ###############################################
 
+# [LEGACY / NOT IN ACTIVE ANALYSIS]
 
 pipeline[["sipsic_run"]] = list(
   input = list(
@@ -420,6 +428,7 @@ pipeline[["sipsic_run"]] = list(
   )
 )
 
+# [LEGACY / NOT IN ACTIVE ANALYSIS]
 pipeline[["sipsic_analysis"]] = list(
   input = list(
     script = "./Notebooks/Pathway_analysis/10_sipsic_analysis.qmd",
@@ -434,8 +443,22 @@ pipeline[["sipsic_analysis"]] = list(
 
 
 
+# Exclude legacy / inactive steps from Makefile and pipeline graph without deleting them from pipe.R
+legacy_steps <- c(
+  "cancer_pathway_analysis",
+  "pathways_for_Nichenet",
+  "nichenet_analysis",
+  "Nichenet_targets_GSEA",
+  "sipsic_run",
+  "sipsic_analysis",
+  "Comm_analysis_bulk",
+  "run_liana",
+  "liana"
+)
+active_pipeline <- pipeline[!names(pipeline) %in% legacy_steps]
+
 source("utils/write_makefile.r")
-write_makefile_with_pipeline(pipeline, file_name = "Makefile")
+write_makefile_with_pipeline(active_pipeline, file_name = "Makefile")
 
 source("utils/save_pipeline_graph.r")
 save_pipeline_graph(makefile = "Makefile", output_file = "pipeline_interactive.html")

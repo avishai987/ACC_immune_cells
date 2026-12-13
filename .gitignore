@@ -35,3 +35,6 @@ Notebooks/Bulk_deconv/Survival_files/libs/*
 
 .vscode/
 ref_papers/
+
+# Internal meeting summaries
+docs/meetings/

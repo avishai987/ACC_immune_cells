@@ -227,7 +227,7 @@ table(caf$cell_identity,caf$seurat_clusters)
 ```
 
 ```{r}
-saveRDS(object = caf,file = params$data_out_dir %s+% basename(output$caf))
+saveRDS(object = caf,file = params$data_out_dir %s+% basename(output$caf_with_subtypes))
 ```
 
 # SISPIC

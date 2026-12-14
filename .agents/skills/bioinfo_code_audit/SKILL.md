@@ -25,10 +25,11 @@ Invoke a fresh `research` subagent (read-only, clean context without the main ag
 - A 1-sentence statement of the intended biological/statistical behavior
 
 Instruct the subagent to audit for:
-1. **Silent row/cell corruption:** `merge`/`join`/`AddMetaData` duplication, barcode/sample misalignment, or unguarded `NA` propagation.
-2. **Math & edge cases:** Division-by-zero, near-zero denominators, `NaN`/`Inf`, or wrong `Seurat` assay slot (`counts` vs `data` vs `scale.data`).
-3. **Methodological biases:** Data leakage, normalization order, compositional `Sum-to-1` artifacts, `Low-N` / `min_cells` dropout, or silent parameter overrides.
-4. **Pipeline consistency:** `pipe.R` / `meta.data` / `run_params` alignment.
+1. **Silent row/cell corruption:** `merge`/`join`/`AddMetaData` duplication, positional `cbind` instead of barcode/key alignment, `as_tibble()` dropping `rownames` (genes/barcodes), missing `drop = FALSE` on matrix slices, or unguarded `NA` propagation / silent `na.rm = TRUE`.
+2. **Exact matching & type safety:** Partial matching (`$` or unanchored `grep()` instead of `%in%`/`match()`), or `as.numeric(factor)` without `as.character()`.
+3. **Math, slots & edge cases:** Division-by-zero, near-zero denominators, `NaN`/`Inf`, or missing/wrong `DefaultAssay()` and `Seurat` layer/slot (`counts` vs `data` vs `scale.data`).
+4. **Methodological biases:** Data leakage, normalization order, compositional `Sum-to-1` artifacts, `Low-N` / `min_cells` dropout, or silent parameter overrides.
+5. **Pipeline consistency:** `pipe.R` / `meta.data` / `run_params` alignment.
 
 Require a concise Hebrew verdict: `PASS`, `WARNING`, or `FAIL` with exact `file:line` references.
 
@@ -40,6 +41,6 @@ By default (**Option A**), write the 3-part report to a user-facing Markdown art
 
 **Optional Rendered Mini-HTML (Option B — user's choice):**
 - Always let the user decide whether they want Option A (default) or Option B. You may suggest Option B when the edit involves a plot or a complex multi-step pipeline, and only run it if the user asks for or approves it.
-- When Option B is chosen, write a short `.Rmd` in `<appDataDir>/brain/<conversation-id>/scratch/toy_walkthrough.Rmd` (`echo = TRUE`, `knitr::kable()` per sub-step), render it to HTML via `/sci/labs/yotamd/lab_share/avishai.wizel/python_envs/miniconda/envs/ACC_CD45/bin/Rscript -e "rmarkdown::render(...)"`, and link the `.html` path for the user. Do **not** read the rendered HTML file back into chat context.
+- When Option B is chosen, write a short linear `.Rmd` in `<appDataDir>/brain/<conversation-id>/scratch/toy_walkthrough.Rmd` (`echo = TRUE`, **one short chunk + `knitr::kable()` per logical sub-step, never wrapped in a helper function**), render it to HTML via `/sci/labs/yotamd/lab_share/avishai.wizel/python_envs/miniconda/envs/ACC_CD45/bin/Rscript -e "rmarkdown::render(...)"`, and link the `.html` path for the user. Do **not** read the rendered HTML file back into chat context.
 
 In chat, link to the artifact (and `.html` if Option B was used) and summarize the verdict in 1–2 sentences.

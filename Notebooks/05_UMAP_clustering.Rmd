@@ -417,6 +417,21 @@ stopifnot(nrow(counts_df) == length(patients_with_t) * length(core_cell_types))
 # Print exact patient x cell_type count table for HTML report verification
 print(tidyr::pivot_wider(counts_df, id_cols = patient.ident, names_from = cell_type_liana, values_from = n_cells))
 
+# Independent base-R spot-checks (1 typical case_match + 2 edge cases: gdT boundary & 0 Treg)
+raw_gdt <- sum(meta_pri$patient.ident == "ACC15" & meta_pri$cell_type_fine == "gdT")
+out_gdt <- counts_df$n_cells[counts_df$patient.ident == "ACC15" & counts_df$cell_type_liana == "gdT"]
+raw_treg <- sum(meta_pri$patient.ident == "ACC5" & meta_pri$cell_type_fine == "Treg")
+out_treg <- counts_df$n_cells[counts_df$patient.ident == "ACC5" & counts_df$cell_type_liana == "Treg"]
+cd4_fine_src <- if (split_naive) c("CD4_EM", "CD4_CM") else c("CD4_EM", "CD4_CM", "CD4_Naive")
+cd4_liana_tgt <- if (split_naive) "CD4_activated" else "CD4_T"
+raw_cd4 <- sum(meta_pri$patient.ident == "ACC15" & meta_pri$cell_type_fine %in% cd4_fine_src)
+out_cd4 <- counts_df$n_cells[counts_df$patient.ident == "ACC15" & counts_df$cell_type_liana == cd4_liana_tgt]
+cat(sprintf("Spot-check ACC15 gdT: raw=%d, table=%d | ACC5 Treg: raw=%d, table=%d | ACC15 %s: raw=%d, table=%d\n",
+            raw_gdt, out_gdt, raw_treg, out_treg, cd4_liana_tgt, raw_cd4, out_cd4))
+stopifnot(length(out_gdt) == 1, raw_gdt == out_gdt,
+          length(out_treg) == 1, raw_treg == out_treg,
+          length(out_cd4) == 1, raw_cd4 == out_cd4)
+
 # 3. Faceted barplot with min_cells = 5 threshold and exact count labels
 p_counts <- ggplot(counts_df, aes(x = patient.ident, y = n_cells, fill = cell_type_liana, alpha = passes_min_cells)) +
   geom_col(width = 0.72, color = "grey25", linewidth = 0.25) +                           # draw bars colored by cell type

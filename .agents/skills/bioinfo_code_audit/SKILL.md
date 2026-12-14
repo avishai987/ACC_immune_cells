@@ -35,7 +35,7 @@ Require a concise Hebrew verdict: `PASS`, `WARNING`, or `FAIL` with exact `file:
 ### 4. Report to User via Markdown Artifact (Before `make`)
 By default (**Option A**), write the 3-part report to a user-facing Markdown artifact (e.g. `<appDataDir>/brain/<conversation-id>/audit_report.md` with `UserFacing = true, RequestFeedback = false`) so tables render cleanly outside chat:
 1. **Plain-language summary:** What the code does in simple terms.
-2. **Step-by-Step Toy Data Trace (`Input` $\rightarrow$ `Step 1` $\rightarrow$ ... $\rightarrow$ `Output`):** The 4–6 row synthetic table output after each logical sub-step.
+2. **Step-by-Step Toy Data Trace (`Input` $\rightarrow$ `Step 1` $\rightarrow$ ... $\rightarrow$ `Output`):** Never summarize `Input` or intermediate sub-steps as prose. For **every** sub-step (`Input`, `Step 1`, ..., `Output`), show the exact 1–3 line code snippet performing that step followed by its full synthetic Markdown table.
 3. **Reviewer Verdict:** `PASS` / `WARNING` / `FAIL` and any flagged issues.
 
 **Optional Rendered Mini-HTML (Option B — user's choice):**
